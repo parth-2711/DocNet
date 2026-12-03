@@ -19,4 +19,7 @@ abstract class StorageRepository {
 
   /// Clears all stored objects (e.g. for testing / account wipe).
   Future<void> clearAll();
+
+  /// Last cloud synchronization error message encountered by this repository, if any.
+  String? get lastCloudError;
 }

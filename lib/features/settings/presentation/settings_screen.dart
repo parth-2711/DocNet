@@ -5,10 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/services/in_app_review_service.dart';
 import '../../../core/services/in_app_update_service.dart';
 import '../../../core/storage/local_vault_storage_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/vault_ui.dart';
 import '../../auth/domain/entities/user_profile.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 import '../../auth/presentation/devices_screen.dart';
@@ -28,34 +31,20 @@ class SettingsScreen extends ConsumerWidget {
     final nameController = TextEditingController(
       text: profile.effectiveDisplayName,
     );
-    final emailController = TextEditingController(text: profile.email ?? '');
 
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         title: const Text('Edit Profile'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'Display Name',
-                hintText: 'e.g. Parth Godhani',
-                prefixIcon: Icon(Icons.person_outline),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.standard),
-            TextField(
-              controller: emailController,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Email Address',
-                hintText: 'e.g. yourname@gmail.com',
-                prefixIcon: Icon(Icons.email_outlined),
-              ),
-            ),
-          ],
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Display Name',
+            hintText: 'e.g. Parth Godhani',
+            prefixIcon: Icon(Icons.person_outline),
+          ),
         ),
         actions: [
           TextButton(
@@ -65,19 +54,18 @@ class SettingsScreen extends ConsumerWidget {
           ElevatedButton(
             onPressed: () async {
               final newName = nameController.text.trim();
-              final newEmail = emailController.text.trim();
+              if (newName.isEmpty) return;
               Navigator.pop(dialogCtx);
 
               await ref
                   .read(authControllerProvider.notifier)
-                  .updateProfile(
-                    displayName: newName.isNotEmpty ? newName : null,
-                    email: newEmail.isNotEmpty ? newEmail : null,
-                  );
+                  .updateProfile(displayName: newName);
 
-              // Auto-refresh family space so name and email reflect everywhere
+              // Propagate updated name across all joined shared spaces
               try {
-                ref.read(familyControllerProvider.notifier).loadFamily();
+                await ref
+                    .read(familyControllerProvider.notifier)
+                    .syncDisplayNameAcrossAllSpaces(newName);
               } catch (_) {}
 
               if (context.mounted) {
@@ -389,16 +377,13 @@ class SettingsScreen extends ConsumerWidget {
     final profile = authState.userProfile;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Settings & Security',
-          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.5),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Settings & Security')),
       body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.standard,
-          vertical: AppSpacing.compact,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.standard,
+          AppSpacing.compact,
+          AppSpacing.standard,
+          AppSpacing.large,
         ),
         children: [
           // Account Profile Card
@@ -410,108 +395,82 @@ class SettingsScreen extends ConsumerWidget {
                     ? resolvedDisplayName.substring(0, 1).toUpperCase()
                     : 'U';
 
-                return Container(
-                  padding: const EdgeInsets.all(AppSpacing.standard),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.darkSurface
-                        : AppColors.lightSurface,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isDark
-                          ? AppColors.darkOutline.withAlpha(35)
-                          : AppColors.lightOutline.withAlpha(60),
-                    ),
-                    boxShadow: AppShadows.softCard(isDark),
+                return VaultSurface(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
                   ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          gradient: isDark
-                              ? AppColors.darkButtonGradient
-                              : AppColors.buttonGradient,
-                          shape: BoxShape.circle,
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          resolvedInitial,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 20,
-                          ),
-                        ),
-                      ),
-                      title: Text(
-                        resolvedDisplayName,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      radius: 23,
+                      backgroundColor: isDark
+                          ? AppColors.darkPrimary
+                          : AppColors.lightPrimary,
+                      foregroundColor: isDark
+                          ? AppColors.darkBackground
+                          : Colors.white,
+                      child: Text(
+                        resolvedInitial,
                         style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
                         ),
                       ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 2),
-                          Text(
-                            profile.effectiveEmail ?? profile.effectiveDisplayName,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 12,
+                    ),
+                    title: Text(
+                      resolvedDisplayName,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 2),
+                        Text(
+                          profile.effectiveEmail ??
+                              profile.effectiveDisplayName,
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.verified_user_outlined,
+                              size: 13,
                               color: isDark
-                                  ? AppColors.darkTextSecondary
-                                  : AppColors.lightTextSecondary,
+                                  ? AppColors.darkSuccess
+                                  : AppColors.lightSuccess,
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.verified_user_rounded,
-                                size: 13,
+                            const SizedBox(width: 4),
+                            Text(
+                              'Encrypted Vault Active',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
                                 color: isDark
                                     ? AppColors.darkSuccess
                                     : AppColors.lightSuccess,
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Zero-Knowledge Vault Active',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? AppColors.darkSuccess
-                                      : AppColors.lightSuccess,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      trailing: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? AppColors.darkSurfaceVariant
-                              : AppColors.lightSurfaceVariant,
-                          shape: BoxShape.circle,
+                            ),
+                          ],
                         ),
-                        child: const Icon(Icons.edit_rounded, size: 18),
-                      ),
-                      onTap: () =>
-                          _showEditProfileDialog(context, ref, profile),
+                      ],
                     ),
+                    trailing: Icon(
+                      Icons.edit_outlined,
+                      size: 19,
+                      color: isDark
+                          ? AppColors.darkTextSecondary
+                          : AppColors.lightTextSecondary,
+                    ),
+                    onTap: () => _showEditProfileDialog(context, ref, profile),
                   ),
                 );
               },
             ),
-            const SizedBox(height: AppSpacing.standard),
+            const SizedBox(height: AppSpacing.section),
           ],
 
           // Section 1: Security
@@ -583,6 +542,27 @@ class SettingsScreen extends ConsumerWidget {
                   ref,
                   profile?.themeMode ?? 'system',
                 ),
+                isDark: isDark,
+              ),
+              _buildDivider(isDark),
+              _buildSettingTile(
+                icon: Icons.star_rate_rounded,
+                iconColor: const Color(0xFFD97706),
+                title: 'Rate DocNet',
+                subtitle: 'Share your feedback with a quick review',
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                onTap: () async {
+                  await ref
+                      .read(appReviewControllerProvider.notifier)
+                      .submitReview();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Thank you for supporting DocNet!'),
+                      ),
+                    );
+                  }
+                },
                 isDark: isDark,
               ),
             ],
@@ -960,42 +940,15 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Widget _buildSectionHeader(String title, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-          color: isDark
-              ? AppColors.darkTextSecondary.withAlpha(160)
-              : AppColors.lightTextSecondary,
-        ),
-      ),
-    );
+    return VaultSectionLabel(title);
   }
 
   Widget _buildSectionCard({
     required bool isDark,
     required List<Widget> children,
   }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark
-              ? AppColors.darkOutline.withAlpha(35)
-              : AppColors.lightOutline.withAlpha(60),
-        ),
-        boxShadow: AppShadows.softCard(isDark),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: Column(children: children),
-      ),
+    return VaultSurface(
+      child: Column(children: children),
     );
   }
 
@@ -1009,21 +962,34 @@ class SettingsScreen extends ConsumerWidget {
     VoidCallback? onTap,
     required bool isDark,
   }) {
+    final isDestructive = titleColor != null;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
       leading: Container(
-        width: 38,
-        height: 38,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
-          color: iconColor.withAlpha(isDark ? 35 : 20),
-          borderRadius: BorderRadius.circular(10),
+          color: isDestructive
+              ? iconColor.withAlpha(isDark ? 32 : 18)
+              : (isDark
+                    ? AppColors.darkSurfaceVariant
+                    : AppColors.lightSurfaceVariant),
+          borderRadius: AppRadius.smallBorderRadius,
         ),
-        child: Icon(icon, color: iconColor, size: 20),
+        child: Icon(
+          icon,
+          color: isDestructive
+              ? iconColor
+              : (isDark
+                    ? AppColors.darkTextPrimary
+                    : AppColors.lightTextPrimary),
+          size: 19,
+        ),
       ),
       title: Text(
         title,
         style: TextStyle(
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           fontSize: 14,
           color: titleColor,
         ),
@@ -1043,13 +1009,6 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Widget _buildDivider(bool isDark) {
-    return Divider(
-      height: 1,
-      thickness: 0.8,
-      indent: 58,
-      color: isDark
-          ? AppColors.darkOutline.withAlpha(25)
-          : AppColors.lightOutline.withAlpha(50),
-    );
+    return const VaultHairlineDivider(indent: 62);
   }
 }

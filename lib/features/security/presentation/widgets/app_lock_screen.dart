@@ -2,11 +2,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/vault_ui.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/app_lock_controller.dart';
 
-/// Full-screen high-security biometric lock gate for FamilyVault.
+/// Full-screen biometric lock screen with quiet, high-trust architectural styling.
 class AppLockScreen extends ConsumerStatefulWidget {
   const AppLockScreen({super.key});
 
@@ -18,7 +20,6 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   @override
   void initState() {
     super.initState();
-    // On real devices, auto-prompt biometric dialog as soon as lock screen opens
     final isTest = Platform.environment.containsKey('FLUTTER_TEST') ||
         WidgetsBinding.instance.runtimeType.toString().contains('Test');
     if (!isTest) {
@@ -69,101 +70,70 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
     final displayName = profile?.effectiveDisplayName ?? 'User';
 
     return PopScope(
-      canPop: false, // Cannot bypass lock with back button
+      canPop: false,
       child: Scaffold(
-        body: Container(
-          width: double.infinity,
-          height: double.infinity,
-          decoration: BoxDecoration(
-            gradient: isDark
-                ? AppColors.authBackgroundGradientDark
-                : AppColors.authBackgroundGradientLight,
-          ),
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.large,
-                  vertical: AppSpacing.standard,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.large,
+                vertical: AppSpacing.standard,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 380),
+                child: VaultSurface(
+                  padding: const EdgeInsets.all(AppSpacing.large),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Lock Shield Emblem
                       Center(
                         child: Container(
-                          width: 88,
-                          height: 88,
+                          width: 64,
+                          height: 64,
                           decoration: BoxDecoration(
-                            gradient: isDark
-                                ? AppColors.darkButtonGradient
-                                : AppColors.buttonGradient,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color:
-                                    (isDark
-                                            ? AppColors.darkPrimary
-                                            : AppColors.lightPrimary)
-                                        .withAlpha(isDark ? 80 : 50),
-                                blurRadius: 28,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
+                            color: isDark
+                                ? AppColors.darkSurfaceVariant
+                                : AppColors.lightSurfaceVariant,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isDark
+                                  ? AppColors.darkOutline
+                                  : AppColors.lightOutline,
+                            ),
                           ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Icon(
-                                Icons.shield_rounded,
-                                size: 52,
-                                color: Colors.white.withAlpha(240),
-                              ),
-                              const Icon(
-                                Icons.lock_rounded,
-                                size: 24,
-                                color: Color(0xFF183653),
-                              ),
-                            ],
+                          child: Icon(
+                            Icons.lock_outline_rounded,
+                            size: 28,
+                            color: isDark
+                                ? AppColors.darkPrimary
+                                : AppColors.lightPrimary,
                           ),
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.large),
+                      const SizedBox(height: AppSpacing.section),
 
-                      // Title
                       Text(
                         'DocNet Locked',
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.8,
-                          fontSize: 26,
-                        ),
+                        style: theme.textTheme.headlineMedium,
                       ),
                       const SizedBox(height: 8),
 
-                      // Subtitle
                       Text(
-                        'Welcome back, $displayName.\nAuthenticate with fingerprint, face, or PIN to unlock.',
+                        'Welcome back, $displayName. Authenticate with biometrics or device PIN to unlock.',
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: isDark
-                              ? AppColors.darkTextSecondary
-                              : AppColors.lightTextSecondary,
+                        style: theme.textTheme.bodySmall?.copyWith(
                           fontSize: 13,
-                          height: 1.4,
+                          height: 1.45,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.large),
 
-                      // Error Banner if needed
                       if (lockState.errorMessage != null) ...[
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
+                            horizontal: 12,
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
@@ -171,14 +141,14 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                                 (isDark
                                         ? AppColors.darkError
                                         : AppColors.lightError)
-                                    .withAlpha(25),
-                            borderRadius: BorderRadius.circular(12),
+                                    .withAlpha(20),
+                            borderRadius: AppRadius.smallBorderRadius,
                             border: Border.all(
                               color:
                                   (isDark
                                           ? AppColors.darkError
                                           : AppColors.lightError)
-                                      .withAlpha(80),
+                                      .withAlpha(65),
                             ),
                           ),
                           child: Row(
@@ -199,7 +169,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                                         ? AppColors.darkError
                                         : AppColors.lightError,
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
@@ -209,54 +179,35 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                         const SizedBox(height: AppSpacing.standard),
                       ],
 
-                      // Unlock Action Button
-                      SizedBox(
-                        height: 52,
-                        child: ElevatedButton.icon(
-                          key: const ValueKey('app_lock_unlock_btn'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: isDark
-                                ? AppColors.darkPrimary
-                                : AppColors.lightPrimary,
-                            foregroundColor: isDark
-                                ? const Color(0xFF0C1929)
-                                : Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            elevation: 0,
-                          ),
-                          icon: lockState.isAuthenticating
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.fingerprint_rounded, size: 24),
-                          label: Text(
-                            lockState.isAuthenticating
-                                ? 'Authenticating...'
-                                : 'Unlock Vault',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                            ),
-                          ),
-                          onPressed: lockState.isAuthenticating
-                              ? null
-                              : () {
-                                  ref
-                                      .read(appLockProvider.notifier)
-                                      .authenticate();
-                                },
+                      ElevatedButton.icon(
+                        key: const ValueKey('app_lock_unlock_btn'),
+                        icon: lockState.isAuthenticating
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: isDark
+                                      ? AppColors.darkBackground
+                                      : Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.fingerprint_rounded, size: 22),
+                        label: Text(
+                          lockState.isAuthenticating
+                              ? 'Authenticating...'
+                              : 'Unlock Vault',
                         ),
+                        onPressed: lockState.isAuthenticating
+                            ? null
+                            : () {
+                                ref
+                                    .read(appLockProvider.notifier)
+                                    .authenticate();
+                              },
                       ),
-                      const SizedBox(height: AppSpacing.standard),
+                      const SizedBox(height: AppSpacing.small),
 
-                      // Sign Out Option
                       TextButton(
                         onPressed: _showSignOutConfirmDialog,
                         child: Text(
@@ -265,42 +216,9 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                             color: isDark
                                 ? AppColors.darkTextSecondary
                                 : AppColors.lightTextSecondary,
-                            fontWeight: FontWeight.w600,
                             fontSize: 13,
                           ),
                         ),
-                      ),
-                      const SizedBox(height: AppSpacing.large),
-
-                      // Security reassurance
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.verified_user_rounded,
-                            size: 14,
-                            color:
-                                (isDark
-                                        ? AppColors.darkSuccess
-                                        : AppColors.lightSuccess)
-                                    .withAlpha(180),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'Hardware-Backed Biometric Security',
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? AppColors.darkTextSecondary
-                                    : AppColors.lightTextSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
                     ],
                   ),

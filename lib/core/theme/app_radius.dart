@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 
-/// Corner radius tokens specified in THEME.md Section 5.
+/// Architectural corner radius tokens — crisp and intentional rather than bubbly.
 class AppRadius {
   AppRadius._();
 
-  /// 8 px: Small controls
+  /// 8 px: Compact chips / inline tags
   static const double small = 8.0;
 
-  /// 12 px: Inputs / cards
-  static const double input = 12.0;
+  /// 10 px: Inputs, buttons & small controls
+  static const double input = 10.0;
 
-  /// 16 px: Large panels
-  static const double large = 16.0;
+  /// 14 px: Grouped panels & cards
+  static const double large = 14.0;
 
-  /// 20 px: Dialogs
-  static const double dialog = 20.0;
+  /// 18 px: Dialogs & bottom sheets
+  static const double dialog = 18.0;
 
   /// Fully rounded pills
   static const double pill = 999.0;

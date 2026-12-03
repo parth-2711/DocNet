@@ -7,6 +7,7 @@ import '../../../auth/domain/entities/user_profile.dart';
 import '../../../auth/domain/repositories/user_profile_repository.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import 'package:docnet/core/storage/local_vault_storage_service.dart';
+import '../../../documents/domain/repositories/document_repository.dart';
 import '../../../documents/presentation/controllers/documents_controller.dart';
 import '../../data/repositories/in_memory_family_invitation_repository.dart';
 import '../../data/repositories/persistent_family_invitation_repository.dart';
@@ -110,6 +111,7 @@ final familyControllerProvider =
       final userProfileRepo = ref.watch(userProfileRepositoryProvider);
       final createFamilyUseCase = ref.watch(createFamilyUseCaseProvider);
       final activityRepo = ref.watch(activityRepositoryProvider);
+      final documentRepo = ref.watch(documentRepositoryProvider);
       final authState = ref.watch(authControllerProvider);
       final userProfile = authState.userProfile;
 
@@ -119,6 +121,7 @@ final familyControllerProvider =
         userProfileRepo: userProfileRepo,
         createFamilyUseCase: createFamilyUseCase,
         activityRepo: activityRepo,
+        documentRepo: documentRepo,
         currentUserUid: userProfile?.uid ?? 'guest-uid',
         currentDisplayName: userProfile?.effectiveDisplayName ?? 'User',
         currentUserEmail: userProfile?.email ?? '',
@@ -131,9 +134,11 @@ class FamilyController extends StateNotifier<FamilyState> {
   final UserProfileRepository? userProfileRepo;
   final CreateFamilyUseCase createFamilyUseCase;
   final ActivityRepository? activityRepo;
+  final DocumentRepository? documentRepo;
   final String currentUserUid;
   final String currentDisplayName;
   final String currentUserEmail;
+  late String _effectiveDisplayName;
 
   FamilyController({
     required this.familyRepo,
@@ -141,12 +146,14 @@ class FamilyController extends StateNotifier<FamilyState> {
     this.userProfileRepo,
     required this.createFamilyUseCase,
     this.activityRepo,
+    this.documentRepo,
     required this.currentUserUid,
     required this.currentDisplayName,
     required this.currentUserEmail,
   }) : invitationRepo =
            invitationRepo ?? InMemoryFamilyInvitationRepository(),
        super(const FamilyState()) {
+    _effectiveDisplayName = currentDisplayName;
     loadFamily();
   }
 
@@ -167,9 +174,9 @@ class FamilyController extends StateNotifier<FamilyState> {
             uid: family.ownerUid,
             familyId: family.familyId,
             displayName: (family.ownerUid == currentUserUid &&
-                    currentDisplayName.isNotEmpty &&
-                    currentDisplayName != 'User')
-                ? currentDisplayName
+                    _effectiveDisplayName.isNotEmpty &&
+                    _effectiveDisplayName != 'User')
+                ? _effectiveDisplayName
                 : 'Space Owner',
             email: (family.ownerUid == currentUserUid) ? currentUserEmail : '',
             role: FamilyRole.owner,
@@ -192,21 +199,21 @@ class FamilyController extends StateNotifier<FamilyState> {
                 m.displayName == 'Vault User' ||
                 m.displayName == 'Google User' ||
                 m.displayName == 'Google Account User' ||
-                (currentDisplayName.isNotEmpty &&
-                    currentDisplayName != 'User' &&
-                    m.displayName != currentDisplayName);
+                (_effectiveDisplayName.isNotEmpty &&
+                    _effectiveDisplayName != 'User' &&
+                    m.displayName != _effectiveDisplayName);
 
             if ((isDummyEmail && currentUserEmail.isNotEmpty) ||
                 (isDummyName &&
-                    currentDisplayName.isNotEmpty &&
-                    currentDisplayName != 'User')) {
+                    _effectiveDisplayName.isNotEmpty &&
+                    _effectiveDisplayName != 'User')) {
               final healedMember = FamilyMember(
                 uid: m.uid,
                 familyId: m.familyId,
                 displayName:
-                    (currentDisplayName.isNotEmpty &&
-                        currentDisplayName != 'User')
-                    ? currentDisplayName
+                    (_effectiveDisplayName.isNotEmpty &&
+                        _effectiveDisplayName != 'User')
+                    ? _effectiveDisplayName
                     : m.displayName,
                 email: currentUserEmail.isNotEmpty ? currentUserEmail : m.email,
                 role: m.role,
@@ -219,6 +226,24 @@ class FamilyController extends StateNotifier<FamilyState> {
             }
           }
           members.add(m);
+        }
+      }
+
+      // Sync current user's display name across any other joined spaces too
+      if (_effectiveDisplayName.isNotEmpty && _effectiveDisplayName != 'User') {
+        for (final space in spaces) {
+          if (family != null && space.familyId == family.familyId) continue;
+          final spaceMembers = await familyRepo.getMembers(space.familyId);
+          for (final m in spaceMembers) {
+            if (m.uid == currentUserUid && m.displayName != _effectiveDisplayName) {
+              await familyRepo.addMember(
+                m.copyWith(
+                  displayName: _effectiveDisplayName,
+                  email: currentUserEmail.isNotEmpty ? currentUserEmail : m.email,
+                ),
+              );
+            }
+          }
         }
       }
 
@@ -275,6 +300,30 @@ class FamilyController extends StateNotifier<FamilyState> {
     }
 
     return null;
+  }
+
+  /// Propagates an updated [newDisplayName] to the current user's member
+  /// record in every joined space so all other members see the new name.
+  Future<void> syncDisplayNameAcrossAllSpaces(String newDisplayName) async {
+    final trimmed = newDisplayName.trim();
+    if (trimmed.isEmpty) return;
+    _effectiveDisplayName = trimmed;
+
+    final spaces = await familyRepo.getUserFamilies(currentUserUid);
+    for (final space in spaces) {
+      final spaceMembers = await familyRepo.getMembers(space.familyId);
+      for (final m in spaceMembers) {
+        if (m.uid == currentUserUid && m.displayName != trimmed) {
+          await familyRepo.addMember(
+            m.copyWith(
+              displayName: trimmed,
+              email: currentUserEmail.isNotEmpty ? currentUserEmail : m.email,
+            ),
+          );
+        }
+      }
+    }
+    await loadFamily();
   }
 
   /// Switches the user's active space when belonging to multiple groups.
@@ -508,6 +557,65 @@ class FamilyController extends StateNotifier<FamilyState> {
     }
   }
 
+  /// Revokes all document permissions and key envelopes granted to [memberUid]
+  /// within [familyId] so they can no longer access space documents after
+  /// leaving or being removed.
+  Future<void> _revokeSpaceDocumentsForMember({
+    required String familyId,
+    required String memberUid,
+    String? memberEmail,
+  }) async {
+    final docRepo = documentRepo;
+    if (docRepo == null) return;
+
+    final normalizedEmail = memberEmail?.trim().toLowerCase();
+    final spaceMemberUids = state.members.map((m) => m.uid).toSet();
+    if (state.family != null) {
+      spaceMemberUids.add(state.family!.ownerUid);
+    }
+
+    // Preserve legacy (familyId == null) permissions if the user still shares
+    // another active space with the granter.
+    final remainingSpaces = (await familyRepo.getUserFamilies(memberUid))
+        .where((s) => s.familyId != familyId)
+        .toList();
+    final otherSpacePeerUids = <String>{};
+    for (final space in remainingSpaces) {
+      otherSpacePeerUids.add(space.ownerUid);
+      final peers = await familyRepo.getMembers(space.familyId);
+      for (final p in peers) {
+        otherSpacePeerUids.add(p.uid);
+      }
+    }
+
+    final perms = await familyRepo.getPermissionsForUser(
+      uid: memberUid,
+      email: normalizedEmail,
+    );
+
+    for (final perm in perms) {
+      final matchesThisSpace = perm.familyId == familyId;
+      final isLegacySpacePerm =
+          perm.familyId == null &&
+          (spaceMemberUids.contains(perm.grantedBy) ||
+              perm.grantedBy == currentUserUid) &&
+          !otherSpacePeerUids.contains(perm.grantedBy);
+
+      if (matchesThisSpace || isLegacySpacePerm) {
+        await docRepo.deleteKeyEnvelope(
+          documentId: perm.documentId,
+          recipientId: memberUid,
+          recipientEmail: normalizedEmail ?? perm.granteeEmail,
+        );
+        await familyRepo.revokePermission(
+          documentId: perm.documentId,
+          granteeId: memberUid,
+          granteeEmail: normalizedEmail ?? perm.granteeEmail,
+        );
+      }
+    }
+  }
+
   /// Allows the current user (if non-owner) to voluntarily leave their current shared space.
   Future<void> leaveFamily() async {
     if (state.family == null) return;
@@ -517,10 +625,19 @@ class FamilyController extends StateNotifier<FamilyState> {
       );
     }
 
+    final familyId = state.family!.familyId;
+    final familyName = state.family!.name;
+
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
+      await _revokeSpaceDocumentsForMember(
+        familyId: familyId,
+        memberUid: currentUserUid,
+        memberEmail: currentUserEmail,
+      );
+
       await familyRepo.removeMember(
-        familyId: state.family!.familyId,
+        familyId: familyId,
         uid: currentUserUid,
       );
 
@@ -528,11 +645,11 @@ class FamilyController extends StateNotifier<FamilyState> {
         await activityRepo!.logEvent(
           ActivityEvent(
             activityId: const Uuid().v4(),
-            familyId: state.family!.familyId,
+            familyId: familyId,
             eventType: ActivityEventType.familyMemberRemoved,
             actorUid: currentUserUid,
             targetMemberUid: currentUserUid,
-            summary: '$currentDisplayName left the shared space "${state.family!.name}"',
+            summary: '$currentDisplayName left the shared space "$familyName"',
             timestamp: DateTime.now().toUtc(),
           ),
         );
@@ -576,9 +693,18 @@ class FamilyController extends StateNotifier<FamilyState> {
 
   Future<void> removeMember(String memberUid) async {
     if (state.family == null) return;
+    final familyId = state.family!.familyId;
+    final targetMember = state.members
+        .where((m) => m.uid == memberUid)
+        .firstOrNull;
     try {
+      await _revokeSpaceDocumentsForMember(
+        familyId: familyId,
+        memberUid: memberUid,
+        memberEmail: targetMember?.email,
+      );
       await familyRepo.removeMember(
-        familyId: state.family!.familyId,
+        familyId: familyId,
         uid: memberUid,
       );
       await loadFamily();

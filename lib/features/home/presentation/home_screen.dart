@@ -3,13 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/vault_ui.dart';
 import '../../documents/domain/entities/document_record.dart';
 import '../../documents/presentation/controllers/documents_controller.dart';
 import '../../documents/presentation/widgets/upload_document_dialog.dart';
+import '../../folders/presentation/controllers/folder_controller.dart';
+import '../../folders/presentation/widgets/create_folder_dialog.dart';
+import '../../folders/presentation/widgets/folder_grid.dart';
 import '../../sync/presentation/controllers/sync_controller.dart';
 
-/// Dashboard screen matching THEME.md Section 9 & 11 with professional human-designed UI.
+/// Home Dashboard with clean architectural surfaces, restrained typography, and zero card clutter.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -19,6 +24,7 @@ class HomeScreen extends ConsumerWidget {
     final isDark = theme.brightness == Brightness.dark;
     final syncState = ref.watch(syncControllerProvider);
     final docsState = ref.watch(documentsControllerProvider);
+    ref.watch(folderControllerProvider);
 
     final totalBytes = docsState.documents.fold<int>(
       0,
@@ -31,395 +37,240 @@ class HomeScreen extends ConsumerWidget {
     );
     final usedPercentage = ((totalBytes / (2 * 1024 * 1024 * 1024)) * 100)
         .toStringAsFixed(0);
+    final recentDocs = docsState.documents.take(4).toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          AppConstants.appName,
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-            fontSize: 20,
-          ),
-        ),
+        title: const Text(AppConstants.appName),
         actions: [
           IconButton(
-            icon: Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.darkSurfaceVariant.withAlpha(120)
-                    : AppColors.lightSurfaceVariant.withAlpha(160),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.notifications_none_rounded, size: 20),
-            ),
+            icon: const Icon(Icons.notifications_none_rounded, size: 22),
             tooltip: 'Activity & Audit Log',
             onPressed: () => context.go('/activity'),
           ),
           IconButton(
-            icon: Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.darkSurfaceVariant.withAlpha(120)
-                    : AppColors.lightSurfaceVariant.withAlpha(160),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.tune_rounded, size: 20),
-            ),
+            icon: const Icon(Icons.tune_rounded, size: 21),
             tooltip: 'Settings & Security',
             onPressed: () => context.go('/settings'),
           ),
-          const SizedBox(width: AppSpacing.small),
+          const SizedBox(width: 4),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.standard,
-          vertical: AppSpacing.compact,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Sync status banner (Sentinel Bar)
-            InkWell(
-              onTap: () {
-                ref.read(syncControllerProvider.notifier).syncNow();
-              },
-              borderRadius: BorderRadius.circular(14),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.standard,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: _getSyncBannerColor(syncState.status, isDark),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: _getSyncBorderColor(syncState.status, isDark),
-                    width: 1,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await ref.read(syncControllerProvider.notifier).syncNow();
+          await ref.read(documentsControllerProvider.notifier).loadDocuments();
+          await ref.read(folderControllerProvider.notifier).loadFolders();
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.standard,
+            AppSpacing.compact,
+            AppSpacing.standard,
+            AppSpacing.large,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Quiet Sync Status Strip
+              VaultSurface(
+                borderRadius: AppRadius.inputBorderRadius,
+                child: InkWell(
+                  onTap: () async {
+                    await ref.read(syncControllerProvider.notifier).syncNow();
+                    await ref
+                        .read(documentsControllerProvider.notifier)
+                        .loadDocuments();
+                  },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
                   ),
-                  boxShadow: AppShadows.softCard(isDark),
-                ),
-                child: Row(
-                  children: [
-                    _getSyncStatusDot(syncState.status, isDark),
-                    const SizedBox(width: AppSpacing.compact),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _getSyncMessage(syncState),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: _getSyncTextColor(
-                                syncState.status,
-                                isDark,
-                              ),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            'Tap to synchronize local vault with cloud',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isDark
-                                  ? AppColors.darkTextSecondary
-                                  : AppColors.lightTextSecondary,
-                            ),
-                          ),
-                        ],
+                  child: Row(
+                    children: [
+                      _SyncStatusDot(
+                        color: _getSyncToneColor(syncState.status, isDark),
                       ),
-                    ),
-                    if (syncState.isSyncing)
-                      const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withAlpha(15)
-                              : Colors.black.withAlpha(10),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.refresh_rounded,
-                          size: 16,
-                          color: _getSyncTextColor(syncState.status, isDark),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.standard),
-
-            // Encrypted Storage Hero Card
-            Container(
-              decoration: BoxDecoration(
-                gradient: isDark
-                    ? AppColors.heroGradientDark
-                    : AppColors.heroGradientLight,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: (isDark ? Colors.black : const Color(0xFF183653))
-                        .withAlpha(isDark ? 80 : 35),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withAlpha(15)
-                      : Colors.white.withAlpha(40),
-                  width: 1,
-                ),
-              ),
-              child: Stack(
-                children: [
-                  // Subtle shield watermark in background
-                  Positioned(
-                    right: -15,
-                    bottom: -20,
-                    child: Icon(
-                      Icons.shield_rounded,
-                      size: 130,
-                      color: Colors.white.withAlpha(12),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpacing.standard + 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withAlpha(25),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Icon(
-                                      Icons.lock_rounded,
-                                      size: 16,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.small),
-                                  const Flexible(
-                                    child: Text(
-                                      'Encrypted Storage',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.2,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withAlpha(25),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                '$usedPercentage% Used',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.standard),
-                        Text(
-                          '${usedMB.toStringAsFixed(1)} MB of 2.0 GB used',
-                          style: TextStyle(
-                            color: Colors.white.withAlpha(220),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _getSyncMessage(syncState),
+                          style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
+                            color: theme.colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.small),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: storageFraction,
-                            minHeight: 7,
-                            backgroundColor: Colors.white.withAlpha(35),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF5DB7E8),
-                            ),
-                          ),
+                      ),
+                      if (syncState.isSyncing)
+                        const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        Icon(
+                          Icons.refresh_rounded,
+                          size: 17,
+                          color: isDark
+                              ? AppColors.darkTextSecondary
+                              : AppColors.lightTextSecondary,
                         ),
-                        const SizedBox(height: AppSpacing.standard),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            _buildSecurityBadge('AES-256-GCM'),
-                            _buildSecurityBadge('Argon2id KDF'),
-                            _buildSecurityBadge('Zero-Knowledge'),
-                          ],
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.standard),
 
-            // Quick Upload CTA button
-            Container(
-              width: double.infinity,
-              height: 52,
-              decoration: BoxDecoration(
-                gradient: isDark
-                    ? AppColors.darkButtonGradient
-                    : AppColors.buttonGradient,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color:
-                        (isDark
-                                ? AppColors.darkPrimary
-                                : AppColors.lightPrimary)
-                            .withAlpha(45),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
+            // Architectural Vault Overview Card
+            VaultSurface(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.shield_outlined,
+                        size: 18,
+                        color: theme.colorScheme.secondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Encrypted Storage',
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      VaultPillBadge(
+                        label: '$usedPercentage% Used',
+                        color: theme.colorScheme.secondary,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${usedMB.toStringAsFixed(1)} MB of 2.0 GB used',
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${docsState.documents.length} file(s)',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: storageFraction,
+                      minHeight: 5,
+                      backgroundColor: isDark
+                          ? AppColors.darkSurfaceVariant
+                          : AppColors.lightSurfaceVariant,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        theme.colorScheme.secondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const VaultHairlineDivider(),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        size: 13,
+                        color: isDark
+                            ? AppColors.darkTextSecondary
+                            : AppColors.lightTextSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'AES-256-GCM encrypted locally before cloud sync',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: AppSpacing.small),
+
+            // Clean Primary Action Button
+            SizedBox(
+              width: double.infinity,
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  foregroundColor: Colors.white,
-                  shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
-                label: const Text(
-                  'Upload Document (Encrypted on this device)',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                ),
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Upload Document'),
                 onPressed: () => showUploadDocumentDialog(context, ref),
               ),
             ),
             const SizedBox(height: AppSpacing.large),
 
-            // Quick Access Categories for Students, Professionals & Everyday Use
-            Text(
-              'Quick Categories',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                letterSpacing: -0.2,
+            // My Folders (Smart + Custom Folder Grid)
+            VaultSectionLabel(
+              'MY FOLDERS',
+              trailing: InkWell(
+                onTap: () => showCreateOrEditFolderSheet(context, ref),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.add_rounded,
+                        size: 16,
+                        color: theme.colorScheme.secondary,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        'New',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.secondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: AppSpacing.compact),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _QuickCategoryCard(
-                    label: 'Education',
-                    subtitle: 'Notes & IDs',
-                    category: 'Education',
-                    isDark: isDark,
-                    onTap: () {
-                      ref
-                          .read(documentsControllerProvider.notifier)
-                          .selectCategory('Education');
-                      context.go('/documents');
-                    },
-                  ),
-                  _QuickCategoryCard(
-                    label: 'Work',
-                    subtitle: 'Resumes & Docs',
-                    category: 'Work',
-                    isDark: isDark,
-                    onTap: () {
-                      ref
-                          .read(documentsControllerProvider.notifier)
-                          .selectCategory('Work');
-                      context.go('/documents');
-                    },
-                  ),
-                  _QuickCategoryCard(
-                    label: 'Identity',
-                    subtitle: 'Passports & IDs',
-                    category: 'Identity',
-                    isDark: isDark,
-                    onTap: () {
-                      ref
-                          .read(documentsControllerProvider.notifier)
-                          .selectCategory('Identity');
-                      context.go('/documents');
-                    },
-                  ),
-                  _QuickCategoryCard(
-                    label: 'Certificates',
-                    subtitle: 'Degrees & Awards',
-                    category: 'Certificates',
-                    isDark: isDark,
-                    onTap: () {
-                      ref
-                          .read(documentsControllerProvider.notifier)
-                          .selectCategory('Certificates');
-                      context.go('/documents');
-                    },
-                  ),
-                  _QuickCategoryCard(
-                    label: 'Shared Spaces',
-                    subtitle: 'Groups & Teams',
-                    category: 'Shared',
-                    isDark: isDark,
-                    onTap: () => context.go('/family'),
-                  ),
-                ],
-              ),
-            ),
+            const FolderGrid(),
             const SizedBox(height: AppSpacing.large),
 
-            // Recent Documents Section
+            // Recent Documents Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   'Recent Documents',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                    letterSpacing: -0.3,
-                  ),
+                  style: theme.textTheme.titleLarge,
                 ),
                 if (docsState.documents.isNotEmpty)
                   TextButton(
@@ -430,67 +281,39 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.compact),
 
-            if (docsState.documents.isEmpty)
-              Container(
-                width: double.infinity,
+            if (recentDocs.isEmpty)
+              VaultSurface(
                 padding: const EdgeInsets.all(AppSpacing.large),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkSurface
-                      : AppColors.lightSurface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: isDark
-                        ? AppColors.darkOutline.withAlpha(40)
-                        : AppColors.lightOutline.withAlpha(70),
-                    width: 1,
-                  ),
-                  boxShadow: AppShadows.softCard(isDark),
-                ),
                 child: Column(
                   children: [
                     Container(
-                      width: 68,
-                      height: 68,
+                      width: 48,
+                      height: 48,
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: theme.colorScheme.secondary.withAlpha(20),
-                        border: Border.all(
-                          color: theme.colorScheme.secondary.withAlpha(40),
-                          width: 1.5,
-                        ),
+                        color: isDark
+                            ? AppColors.darkSurfaceVariant
+                            : AppColors.lightSurfaceVariant,
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
-                        Icons.shield_outlined,
-                        size: 36,
+                        Icons.folder_open_rounded,
+                        size: 24,
                         color: theme.colorScheme.secondary,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.standard),
+                    const SizedBox(height: 12),
                     Text(
                       'Your vault is ready',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
+                      style: theme.textTheme.titleMedium,
                     ),
-                    const SizedBox(height: AppSpacing.micro),
+                    const SizedBox(height: 4),
                     Text(
-                      'Add documents to store them securely across all your devices.',
+                      'Add documents to encrypt and sync them across your devices.',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: isDark
-                            ? AppColors.darkTextSecondary
-                            : AppColors.lightTextSecondary,
-                      ),
+                      style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: AppSpacing.standard),
                     OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
                       icon: const Icon(Icons.add_rounded, size: 18),
                       label: const Text('Add First Document'),
                       onPressed: () => showUploadDocumentDialog(context, ref),
@@ -499,167 +322,24 @@ class HomeScreen extends ConsumerWidget {
                 ),
               )
             else
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: docsState.documents.take(4).length,
-                itemBuilder: (context, index) {
-                  final doc = docsState.documents[index];
-                  final sizeKb = (doc.originalSizeBytes / 1024).toStringAsFixed(
-                    1,
-                  );
-                  final isPdf =
-                      doc.decryptedName?.toLowerCase().endsWith('.pdf') ==
-                          true ||
-                      doc.mimeType == 'application/pdf';
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.compact),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkSurface
-                          : AppColors.lightSurface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isDark
-                            ? AppColors.darkOutline.withAlpha(35)
-                            : AppColors.lightOutline.withAlpha(60),
-                        width: 1,
+              VaultSurface(
+                child: Column(
+                  children: [
+                    for (int i = 0; i < recentDocs.length; i++) ...[
+                      if (i > 0) const VaultHairlineDivider(indent: 64),
+                      _RecentDocumentRow(
+                        doc: recentDocs[i],
+                        isDark: isDark,
+                        onDelete: () =>
+                            _confirmAndDelete(context, ref, recentDocs[i]),
                       ),
-                      boxShadow: AppShadows.softCard(isDark),
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(14),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.standard,
-                          vertical: 4,
-                        ),
-                        leading: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: isPdf
-                                ? const Color(
-                                    0xFFDC2626,
-                                  ).withAlpha(isDark ? 35 : 20)
-                                : const Color(
-                                    0xFF2563EB,
-                                  ).withAlpha(isDark ? 35 : 20),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            isPdf
-                                ? Icons.picture_as_pdf_rounded
-                                : Icons.image_rounded,
-                            color: isPdf
-                                ? const Color(0xFFEF4444)
-                                : const Color(0xFF3B82F6),
-                            size: 22,
-                          ),
-                        ),
-                        title: Text(
-                          doc.decryptedName ?? 'Encrypted Document',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppCategoryTheme.getBackgroundColor(
-                                  doc.category,
-                                  isDark,
-                                ),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                doc.category,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppCategoryTheme.getColor(
-                                    doc.category,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '$sizeKb KB',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 11,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Icon(
-                              Icons.lock_rounded,
-                              size: 11,
-                              color: isDark
-                                  ? AppColors.darkSuccess
-                                  : AppColors.lightSuccess,
-                            ),
-                          ],
-                        ),
-                        trailing: PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert_rounded, size: 18),
-                          tooltip: 'Document actions',
-                          onSelected: (value) async {
-                            if (value == 'open') {
-                              context.push('/documents/${doc.documentId}');
-                            } else if (value == 'delete') {
-                              _confirmAndDelete(context, ref, doc);
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            const PopupMenuItem(
-                              value: 'open',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.visibility_outlined, size: 18),
-                                  SizedBox(width: 8),
-                                  Text('Open'),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 18,
-                                    color: Colors.red,
-                                  ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Delete',
-                                    style: TextStyle(color: Colors.red),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        onTap: () =>
-                            context.push('/documents/${doc.documentId}'),
-                      ),
-                    ),
-                  );
-                },
+                    ],
+                  ],
+                ),
               ),
-            const SizedBox(height: AppSpacing.standard),
           ],
         ),
+      ),
       ),
     );
   }
@@ -672,14 +352,7 @@ class HomeScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.delete_outline_rounded, color: Colors.red),
-            SizedBox(width: 8),
-            Text('Delete Document?'),
-          ],
-        ),
+        title: const Text('Delete Document?'),
         content: Text(
           'Are you sure you want to delete "${doc.decryptedName ?? 'this document'}"?\n\nIt will be moved to trash and removed from your vault.',
         ),
@@ -690,11 +363,8 @@ class HomeScreen extends ConsumerWidget {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: AppColors.lightError,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
             ),
             onPressed: () => Navigator.pop(dialogCtx, true),
             child: const Text('Delete'),
@@ -727,70 +397,7 @@ class HomeScreen extends ConsumerWidget {
     }
   }
 
-  Widget _buildSecurityBadge(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: Colors.white.withAlpha(20),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white.withAlpha(30), width: 0.8),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
-        ),
-      ),
-    );
-  }
-
-  Color _getSyncBannerColor(SyncStatus status, bool isDark) {
-    switch (status) {
-      case SyncStatus.conflictNeedsAttention:
-      case SyncStatus.syncFailed:
-        return isDark
-            ? AppColors.darkError.withAlpha(35)
-            : AppColors.lightError.withAlpha(20);
-      case SyncStatus.waitingForConnection:
-        return isDark
-            ? AppColors.darkWarning.withAlpha(35)
-            : AppColors.lightWarning.withAlpha(20);
-      case SyncStatus.syncing:
-      case SyncStatus.uploadPending:
-      case SyncStatus.downloadPending:
-        return isDark
-            ? AppColors.darkSecondary.withAlpha(35)
-            : AppColors.lightSecondary.withAlpha(20);
-      case SyncStatus.upToDate:
-        return isDark ? const Color(0xFF162A22) : const Color(0xFFE8F5E9);
-    }
-  }
-
-  Color _getSyncBorderColor(SyncStatus status, bool isDark) {
-    switch (status) {
-      case SyncStatus.conflictNeedsAttention:
-      case SyncStatus.syncFailed:
-        return (isDark ? AppColors.darkError : AppColors.lightError).withAlpha(
-          80,
-        );
-      case SyncStatus.waitingForConnection:
-        return (isDark ? AppColors.darkWarning : AppColors.lightWarning)
-            .withAlpha(80);
-      case SyncStatus.syncing:
-      case SyncStatus.uploadPending:
-      case SyncStatus.downloadPending:
-        return (isDark ? AppColors.darkSecondary : AppColors.lightSecondary)
-            .withAlpha(80);
-      case SyncStatus.upToDate:
-        return (isDark ? AppColors.darkSuccess : AppColors.lightSuccess)
-            .withAlpha(70);
-    }
-  }
-
-  Color _getSyncTextColor(SyncStatus status, bool isDark) {
+  Color _getSyncToneColor(SyncStatus status, bool isDark) {
     switch (status) {
       case SyncStatus.conflictNeedsAttention:
       case SyncStatus.syncFailed:
@@ -804,25 +411,6 @@ class HomeScreen extends ConsumerWidget {
       case SyncStatus.upToDate:
         return isDark ? AppColors.darkSuccess : AppColors.lightSuccess;
     }
-  }
-
-  Widget _getSyncStatusDot(SyncStatus status, bool isDark) {
-    final color = _getSyncTextColor(status, isDark);
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: color.withAlpha(120),
-            blurRadius: 6,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
-    );
   }
 
   String _getSyncMessage(SyncState state) {
@@ -845,86 +433,110 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _QuickCategoryCard extends StatelessWidget {
-  final String label;
-  final String subtitle;
-  final String category;
-  final bool isDark;
-  final VoidCallback onTap;
+class _SyncStatusDot extends StatelessWidget {
+  final Color color;
 
-  const _QuickCategoryCard({
-    required this.label,
-    required this.subtitle,
-    required this.category,
+  const _SyncStatusDot({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
+class _RecentDocumentRow extends StatelessWidget {
+  final DocumentRecord doc;
+  final bool isDark;
+  final VoidCallback onDelete;
+
+  const _RecentDocumentRow({
+    required this.doc,
     required this.isDark,
-    required this.onTap,
+    required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = AppCategoryTheme.getColor(category);
-    final bgColor = AppCategoryTheme.getBackgroundColor(category, isDark);
-    final icon = AppCategoryTheme.getIcon(category);
+    final theme = Theme.of(context);
+    final sizeKb = (doc.originalSizeBytes / 1024).toStringAsFixed(1);
+    final isPdf =
+        doc.decryptedName?.toLowerCase().endsWith('.pdf') == true ||
+        doc.mimeType == 'application/pdf';
 
-    return Container(
-      width: 122,
-      margin: const EdgeInsets.only(right: AppSpacing.compact),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
           color: isDark
-              ? AppColors.darkOutline.withAlpha(35)
-              : AppColors.lightOutline.withAlpha(60),
+              ? AppColors.darkSurfaceVariant
+              : AppColors.lightSurfaceVariant,
+          borderRadius: AppRadius.smallBorderRadius,
         ),
-        boxShadow: AppShadows.softCard(isDark),
+        child: Icon(
+          isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
+          color: isPdf ? const Color(0xFFDC2626) : theme.colorScheme.secondary,
+          size: 20,
+        ),
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      title: Text(
+        doc.decryptedName ?? 'Encrypted Document',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        '${doc.category} • $sizeKb KB',
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 12,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      trailing: PopupMenuButton<String>(
+        icon: const Icon(Icons.more_horiz_rounded, size: 19),
+        tooltip: 'Document actions',
+        onSelected: (value) {
+          if (value == 'open') {
+            context.push('/documents/${doc.documentId}');
+          } else if (value == 'delete') {
+            onDelete();
+          }
+        },
+        itemBuilder: (context) => [
+          const PopupMenuItem(
+            value: 'open',
+            child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, color: color, size: 20),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark
-                        ? AppColors.darkTextSecondary
-                        : AppColors.lightTextSecondary,
-                  ),
-                ),
+                Icon(Icons.visibility_outlined, size: 18),
+                SizedBox(width: 8),
+                Text('Open'),
               ],
             ),
           ),
-        ),
+          const PopupMenuItem(
+            value: 'delete',
+            child: Row(
+              children: [
+                Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: AppColors.lightError,
+                ),
+                SizedBox(width: 8),
+                Text('Delete', style: TextStyle(color: AppColors.lightError)),
+              ],
+            ),
+          ),
+        ],
       ),
+      onTap: () => context.push('/documents/${doc.documentId}'),
     );
   }
 }

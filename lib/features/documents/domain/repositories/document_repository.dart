@@ -54,4 +54,7 @@ abstract class DocumentRepository {
 
   /// Permanently removes a document and its version history (DOC-014).
   Future<void> permanentlyDeleteDocument(String documentId);
+
+  /// Last cloud synchronization error message encountered by this repository, if any.
+  String? get lastCloudError;
 }

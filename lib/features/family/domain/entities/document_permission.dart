@@ -6,6 +6,7 @@ class DocumentPermission {
   final String documentId;
   final String granteeType; // 'user' or 'family'
   final String granteeId; // UID or familyId
+  final String? familyId; // Space in which this permission was granted
   final String? granteeEmail; // Normalized email for cross-device matching
   final String? granteeDisplayName;
   final bool canView;
@@ -22,6 +23,7 @@ class DocumentPermission {
     required this.documentId,
     required this.granteeType,
     required this.granteeId,
+    this.familyId,
     this.granteeEmail,
     this.granteeDisplayName,
     this.canView = true,
@@ -49,6 +51,7 @@ class DocumentPermission {
 
   DocumentPermission copyWith({
     String? granteeId,
+    String? familyId,
     String? granteeEmail,
     String? granteeDisplayName,
     bool? canView,
@@ -65,6 +68,7 @@ class DocumentPermission {
       documentId: documentId,
       granteeType: granteeType,
       granteeId: granteeId ?? this.granteeId,
+      familyId: familyId ?? this.familyId,
       granteeEmail: granteeEmail ?? this.granteeEmail,
       granteeDisplayName: granteeDisplayName ?? this.granteeDisplayName,
       canView: canView ?? this.canView,
@@ -84,6 +88,7 @@ class DocumentPermission {
       'documentId': documentId,
       'granteeType': granteeType,
       'granteeId': granteeId,
+      if (familyId != null) 'familyId': familyId,
       if (granteeEmail != null) 'granteeEmail': granteeEmail,
       if (granteeDisplayName != null) 'granteeDisplayName': granteeDisplayName,
       'canView': canView,
@@ -103,6 +108,7 @@ class DocumentPermission {
       documentId: map['documentId'] as String,
       granteeType: map['granteeType'] as String,
       granteeId: map['granteeId'] as String,
+      familyId: map['familyId'] as String?,
       granteeEmail: (map['granteeEmail'] as String?)?.toLowerCase(),
       granteeDisplayName: map['granteeDisplayName'] as String?,
       canView: map['canView'] as bool? ?? true,

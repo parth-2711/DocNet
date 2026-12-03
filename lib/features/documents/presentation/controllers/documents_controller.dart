@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drift/native.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../activity/domain/entities/activity_event.dart';
@@ -153,6 +158,12 @@ class DocumentsController extends StateNotifier<DocumentsState> {
   final String? currentUserEmail;
   final ActivityRepository? activityRepo;
   final SyncQueueRepository? syncRepo;
+  final List<StreamSubscription<dynamic>> _cloudSubs = [];
+  Timer? _syncDebounce;
+
+  static bool get _isTestEnvironment =>
+      Platform.environment.containsKey('FLUTTER_TEST') ||
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
   DocumentsController({
     required this.docRepo,
@@ -163,6 +174,85 @@ class DocumentsController extends StateNotifier<DocumentsState> {
     this.syncRepo,
   }) : super(DocumentsState(filter: DocumentFilter(ownerUid: currentUserUid))) {
     loadDocuments();
+    _attachCloudListeners();
+  }
+
+  void _attachCloudListeners() {
+    if (_isTestEnvironment ||
+        Firebase.apps.isEmpty ||
+        currentUserUid == 'guest-uid' ||
+        currentUserUid.isEmpty) {
+      return;
+    }
+
+    final firestore = FirebaseFirestore.instance;
+    final normalizedEmail = currentUserEmail?.trim().toLowerCase() ?? '';
+
+    void scheduleReload() {
+      _syncDebounce?.cancel();
+      _syncDebounce = Timer(const Duration(milliseconds: 250), () {
+        if (mounted) {
+          loadDocuments();
+        }
+      });
+    }
+
+    bool skippedInitialUidEnv = false;
+    _cloudSubs.add(
+      firestore
+          .collection('key_envelopes')
+          .where('recipientId', isEqualTo: currentUserUid)
+          .snapshots()
+          .listen((_) {
+            if (!skippedInitialUidEnv) {
+              skippedInitialUidEnv = true;
+              return;
+            }
+            scheduleReload();
+          }, onError: (_) {}),
+    );
+
+    if (normalizedEmail.isNotEmpty) {
+      bool skippedInitialEmailEnv = false;
+      _cloudSubs.add(
+        firestore
+            .collection('key_envelopes')
+            .where('recipientEmail', isEqualTo: normalizedEmail)
+            .snapshots()
+            .listen((_) {
+              if (!skippedInitialEmailEnv) {
+                skippedInitialEmailEnv = true;
+                return;
+              }
+              scheduleReload();
+            }, onError: (_) {}),
+      );
+    }
+
+    bool skippedInitialPerm = false;
+    _cloudSubs.add(
+      firestore
+          .collection('document_permissions')
+          .where('granteeId', isEqualTo: currentUserUid)
+          .snapshots()
+          .listen((_) {
+            if (!skippedInitialPerm) {
+              skippedInitialPerm = true;
+              return;
+            }
+            scheduleReload();
+          }, onError: (_) {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    _syncDebounce?.cancel();
+    for (final sub in _cloudSubs) {
+      sub.cancel();
+    }
+    _cloudSubs.clear();
+    super.dispose();
   }
 
   Future<void> loadDocuments() async {
@@ -172,7 +262,11 @@ class DocumentsController extends StateNotifier<DocumentsState> {
         ownerUid: currentUserUid,
         ownerEmail: currentUserEmail,
       );
-      state = state.copyWith(rawDocuments: docs, isLoading: false);
+      state = state.copyWith(
+        rawDocuments: docs,
+        isLoading: false,
+        errorMessage: docRepo.lastCloudError,
+      );
     } catch (e) {
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
     }
@@ -191,6 +285,67 @@ class DocumentsController extends StateNotifier<DocumentsState> {
     state = state.copyWith(
       filter: state.filter.copyWith(category: category, ownerUid: currentUserUid),
     );
+  }
+
+  void selectFolder({String? folderId, String? smartCategory}) {
+    if (folderId == null) {
+      state = state.copyWith(
+        filter: state.filter.copyWith(
+          clearFolderFilter: true,
+          ownerUid: currentUserUid,
+        ),
+      );
+      return;
+    }
+    state = state.copyWith(
+      filter: state.filter.copyWith(
+        folderId: folderId,
+        folderSmartCategory: smartCategory,
+        ownerUid: currentUserUid,
+      ),
+    );
+  }
+
+  Future<void> moveDocumentToFolder({
+    required String documentId,
+    required String? targetFolderId,
+  }) async {
+    try {
+      final existing = await docRepo.getDocumentById(documentId) ??
+          state.rawDocuments
+              .where((d) => d.documentId == documentId)
+              .firstOrNull;
+      if (existing == null) return;
+
+      final updated = existing.copyWith(
+        folderId: targetFolderId,
+        clearFolderId: targetFolderId == null,
+        updatedAt: DateTime.now().toUtc(),
+      );
+      await docRepo.saveDocument(updated);
+      final updatedRaw = state.rawDocuments
+          .map((d) => d.documentId == documentId ? updated : d)
+          .toList();
+      state = state.copyWith(rawDocuments: updatedRaw);
+    } catch (e) {
+      state = state.copyWith(errorMessage: e.toString());
+    }
+  }
+
+  Future<void> clearFolderReferences(String deletedFolderId) async {
+    final affected = state.rawDocuments
+        .where((d) => d.folderId == deletedFolderId)
+        .toList();
+    if (affected.isEmpty) return;
+
+    for (final doc in affected) {
+      final updated = doc.copyWith(
+        clearFolderId: true,
+        updatedAt: DateTime.now().toUtc(),
+      );
+      await docRepo.saveDocument(updated);
+    }
+    await loadDocuments();
   }
 
   void setSearchQuery(String query) {
@@ -313,6 +468,7 @@ class DocumentsController extends StateNotifier<DocumentsState> {
     required Uint8List fileBytes,
     required String fileName,
     required String category,
+    String? folderId,
     String? description,
     List<String>? tags,
   }) async {
@@ -323,6 +479,7 @@ class DocumentsController extends StateNotifier<DocumentsState> {
         fileName: fileName,
         category: category,
         ownerUid: currentUserUid,
+        folderId: folderId,
         description: description,
         tags: tags,
       );

@@ -11,6 +11,8 @@ enum DocumentOwnershipScope { all, myVault, sharedWithMe }
 class DocumentFilter {
   final String searchQuery;
   final String category;
+  final String? folderId;
+  final String? folderSmartCategory;
   final bool favoritesOnly;
   final String? ownerUid;
   final Set<String> sharedDocumentIds;
@@ -22,6 +24,8 @@ class DocumentFilter {
   const DocumentFilter({
     this.searchQuery = '',
     this.category = 'All',
+    this.folderId,
+    this.folderSmartCategory,
     this.favoritesOnly = false,
     this.ownerUid,
     this.sharedDocumentIds = const {},
@@ -34,6 +38,9 @@ class DocumentFilter {
   DocumentFilter copyWith({
     String? searchQuery,
     String? category,
+    String? folderId,
+    String? folderSmartCategory,
+    bool clearFolderFilter = false,
     bool? favoritesOnly,
     String? ownerUid,
     Set<String>? sharedDocumentIds,
@@ -45,6 +52,10 @@ class DocumentFilter {
     return DocumentFilter(
       searchQuery: searchQuery ?? this.searchQuery,
       category: category ?? this.category,
+      folderId: clearFolderFilter ? null : (folderId ?? this.folderId),
+      folderSmartCategory: clearFolderFilter
+          ? null
+          : (folderSmartCategory ?? this.folderSmartCategory),
       favoritesOnly: favoritesOnly ?? this.favoritesOnly,
       ownerUid: ownerUid ?? this.ownerUid,
       sharedDocumentIds: sharedDocumentIds ?? this.sharedDocumentIds,
@@ -63,6 +74,22 @@ class DocumentFilter {
 class DocumentSearchEngine {
   const DocumentSearchEngine._();
 
+  /// Returns whether [doc] belongs to a folder identified by [folderId]
+  /// (and optional [smartCategory] for smart auto-folders).
+  static bool matchesFolder({
+    required DocumentRecord doc,
+    required String folderId,
+    String? smartCategory,
+  }) {
+    if (doc.folderId == folderId) return true;
+    if (smartCategory != null &&
+        (doc.folderId == null || doc.folderId!.isEmpty) &&
+        doc.category.toLowerCase() == smartCategory.toLowerCase()) {
+      return true;
+    }
+    return false;
+  }
+
   static List<DocumentRecord> applyFilter({
     required List<DocumentRecord> documents,
     required DocumentFilter filter,
@@ -74,6 +101,16 @@ class DocumentSearchEngine {
       // 2. Category filter (SEARCH-002)
       if (filter.category != 'All' &&
           doc.category.toLowerCase() != filter.category.toLowerCase()) {
+        return false;
+      }
+
+      // 2b. Folder filter
+      if (filter.folderId != null &&
+          !matchesFolder(
+            doc: doc,
+            folderId: filter.folderId!,
+            smartCategory: filter.folderSmartCategory,
+          )) {
         return false;
       }
 

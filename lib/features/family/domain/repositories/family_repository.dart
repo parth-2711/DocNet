@@ -56,4 +56,7 @@ abstract class FamilyRepository {
     required String granteeId,
     String? granteeEmail,
   });
+
+  /// Last cloud synchronization error message encountered by this repository, if any.
+  String? get lastCloudError;
 }

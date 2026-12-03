@@ -15,8 +15,12 @@ class PersistentStorageRepository implements StorageRepository {
   final LocalVaultStorageService storageService;
 
   static const int _chunkCharLimit = 600000;
+  String? _lastCloudError;
 
   PersistentStorageRepository(this.storageService);
+
+  @override
+  String? get lastCloudError => _lastCloudError;
 
   static bool get _isTestEnvironment =>
       Platform.environment.containsKey('FLUTTER_TEST') ||
@@ -39,6 +43,7 @@ class PersistentStorageRepository implements StorageRepository {
   @override
   Future<void> syncObjectToCloud(String objectRef) async {
     if (!_canUseFirestore) return;
+    _lastCloudError = null;
     final data = await storageService.getObject(objectRef);
     if (data == null) return;
 
@@ -77,6 +82,9 @@ class PersistentStorageRepository implements StorageRepository {
         'Synced encrypted blob $docId to Firestore',
       );
     } catch (e) {
+      _lastCloudError = e is FirebaseException
+          ? 'shared_blobs write failed [${e.code}]: ${e.message ?? e.code}'
+          : 'shared_blobs write failed: $e';
       AppLogger.warn(
         'PersistentStorageRepository',
         'Failed to sync encrypted blob to Firestore: $e',

@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../folders/presentation/controllers/folder_controller.dart';
+import '../../../folders/presentation/widgets/folder_picker_dropdown.dart';
 import '../controllers/documents_controller.dart';
 
 /// Opens the production-ready on-device file picker and encryption upload dialog.
@@ -14,12 +16,15 @@ void showUploadDocumentDialog(
   BuildContext context,
   WidgetRef ref, {
   String? preselectedCategory,
+  String? preselectedFolderId,
 }) {
   final formKey = GlobalKey<FormState>();
   final nameController = TextEditingController();
   final descController = TextEditingController();
   String selectedCategory =
       preselectedCategory ?? AppConstants.defaultCategories.first;
+  String? selectedFolderId = preselectedFolderId;
+  final folders = ref.read(folderControllerProvider).folders;
 
   Uint8List? pickedFileBytes;
   int? pickedFileSize;
@@ -145,6 +150,15 @@ void showUploadDocumentDialog(
                       if (val != null) setState(() => selectedCategory = val);
                     },
                   ),
+                  if (folders.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.standard),
+                    FolderPickerDropdown(
+                      folders: folders,
+                      selectedFolderId: selectedFolderId,
+                      onChanged: (val) =>
+                          setState(() => selectedFolderId = val),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.standard),
                   TextFormField(
                     controller: descController,
@@ -179,6 +193,7 @@ void showUploadDocumentDialog(
                       fileBytes: bytes,
                       fileName: nameController.text.trim(),
                       category: selectedCategory,
+                      folderId: selectedFolderId,
                       description: descController.text.trim().isEmpty
                           ? null
                           : descController.text.trim(),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/constants/app_constants.dart';
 import '../core/theme/app_colors.dart';
+import '../core/widgets/app_review_gate.dart';
 import '../features/activity/presentation/activity_screen.dart';
 import '../features/auth/presentation/controllers/auth_controller.dart';
 import '../features/auth/presentation/login_screen.dart';
@@ -10,6 +11,8 @@ import '../features/auth/presentation/register_screen.dart';
 import '../features/documents/presentation/document_detail_screen.dart';
 import '../features/documents/presentation/documents_screen.dart';
 import '../features/family/presentation/family_screen.dart';
+import '../features/family/presentation/space_detail_screen.dart';
+import '../features/folders/presentation/folder_detail_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/security/presentation/recovery_setup_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
@@ -31,7 +34,7 @@ class AppNavigationShell extends StatelessWidget {
 
   int _calculateSelectedIndex() {
     if (location.startsWith('/documents')) return 1;
-    if (location.startsWith('/family')) return 2;
+    if (location.startsWith('/family') || location.startsWith('/space')) return 2;
     if (location.startsWith('/activity')) return 3;
     if (location.startsWith('/settings')) return 4;
     return 0; // default to Home
@@ -66,21 +69,15 @@ class AppNavigationShell extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     if (isCompact) {
-      return Scaffold(
-        body: child,
+      return AppReviewGate(
+        child: Scaffold(
+          body: child,
         bottomNavigationBar: Container(
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withAlpha(isDark ? 60 : 15),
-                blurRadius: 16,
-                offset: const Offset(0, -3),
-              ),
-            ],
             border: Border(
               top: BorderSide(
-                color: theme.colorScheme.outline.withAlpha(isDark ? 35 : 70),
+                color: isDark ? AppColors.darkOutline : AppColors.lightOutline,
                 width: 0.8,
               ),
             ),
@@ -93,13 +90,15 @@ class AppNavigationShell extends StatelessWidget {
               type: BottomNavigationBarType.fixed,
               backgroundColor: Colors.transparent,
               elevation: 0,
-              selectedFontSize: 11,
-              unselectedFontSize: 11,
+              selectedFontSize: 11.5,
+              unselectedFontSize: 11.5,
+              selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
               selectedItemColor: isDark
                   ? AppColors.darkPrimary
                   : AppColors.lightPrimary,
               unselectedItemColor: isDark
-                  ? AppColors.darkTextSecondary.withAlpha(180)
+                  ? AppColors.darkTextSecondary
                   : AppColors.lightTextSecondary,
               items: const [
                 BottomNavigationBarItem(
@@ -131,10 +130,12 @@ class AppNavigationShell extends StatelessWidget {
             ),
           ),
         ),
+        ),
       );
     } else {
-      return Scaffold(
-        body: Row(
+      return AppReviewGate(
+        child: Scaffold(
+          body: Row(
           children: [
             NavigationRail(
               selectedIndex: selectedIndex,
@@ -175,6 +176,7 @@ class AppNavigationShell extends StatelessWidget {
             const VerticalDivider(thickness: 1, width: 1),
             Expanded(child: child),
           ],
+        ),
         ),
       );
     }
@@ -232,6 +234,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const HomeScreen(),
           ),
           GoRoute(
+            path: '/folder/:folderId',
+            builder: (context, state) {
+              final folderId = state.pathParameters['folderId']!;
+              return FolderDetailScreen(folderId: folderId);
+            },
+          ),
+          GoRoute(
             path: '/documents',
             builder: (context, state) => const DocumentsScreen(),
             routes: [
@@ -247,6 +256,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/family',
             builder: (context, state) => const FamilyScreen(),
+          ),
+          GoRoute(
+            path: '/space/:spaceId',
+            builder: (context, state) {
+              final spaceId = state.pathParameters['spaceId']!;
+              return SpaceDetailScreen(spaceId: spaceId);
+            },
           ),
           GoRoute(
             path: '/activity',

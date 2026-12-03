@@ -1,80 +1,76 @@
 import 'package:flutter/material.dart';
 
-/// Design tokens for FamilyVault color palette as defined in THEME.md.
+/// Refined architectural color palette for DocNet.
+/// Emphasizes calm, high-contrast neutral surfaces, hairline separation,
+/// and disciplined Obsidian + Cobalt accents instead of noisy gradients.
 class AppColors {
   AppColors._();
 
   // --- Light Theme Colors ---
-  static const Color lightPrimary = Color(0xFF183653);
-  static const Color lightPrimaryContainer = Color(0xFFDCEAF5);
-  static const Color lightSecondary = Color(0xFF2C789B);
-  static const Color lightAccent = Color(0xFF5DB7E8);
-  static const Color lightBackground = Color(0xFFF2F6FA);
-  static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceVariant = Color(0xFFE8EFF5);
-  static const Color lightTextPrimary = Color(0xFF172C42);
-  static const Color lightTextSecondary = Color(0xFF607286);
-  static const Color lightSuccess = Color(0xFF237A57);
-  static const Color lightWarning = Color(0xFFA85B2E);
-  static const Color lightError = Color(0xFFB33A3A);
-  static const Color lightOutline = Color(0xFFCBD6E0);
+  static const Color lightPrimary = Color(0xFF0F172A); // Deep Obsidian Ink
+  static const Color lightPrimaryContainer = Color(0xFFEFF6FF); // Soft Cobalt Tint
+  static const Color lightSecondary = Color(0xFF2563EB); // Interactive Cobalt Accent
+  static const Color lightAccent = Color(0xFF2563EB);
+  static const Color lightBackground = Color(0xFFF6F7F9); // Warm Alabaster Canvas
+  static const Color lightSurface = Color(0xFFFFFFFF); // Pure White Card Surface
+  static const Color lightSurfaceVariant = Color(0xFFF1F3F6); // Subtle Recessed Surface
+  static const Color lightTextPrimary = Color(0xFF0F172A); // Crisp Slate 900
+  static const Color lightTextSecondary = Color(0xFF64748B); // Slate 500
+  static const Color lightSuccess = Color(0xFF15803D); // Emerald 700
+  static const Color lightWarning = Color(0xFFB45309); // Amber 700
+  static const Color lightError = Color(0xFFDC2626); // Red 600
+  static const Color lightOutline = Color(0xFFE4E7EC); // Crisp 1px Hairline
 
   // --- Dark Theme Colors ---
-  static const Color darkPrimary = Color(0xFF8CCDF0);
-  static const Color darkPrimaryContainer = Color(0xFF23445E);
-  static const Color darkSecondary = Color(0xFF80C5D9);
-  static const Color darkAccent = Color(0xFF5DB7E8);
-  static const Color darkBackground = Color(0xFF101B27);
-  static const Color darkSurface = Color(0xFF172635);
-  static const Color darkSurfaceVariant = Color(0xFF243849);
-  static const Color darkTextPrimary = Color(0xFFF0F5F9);
-  static const Color darkTextSecondary = Color(0xFFB2C2CF);
-  static const Color darkSuccess = Color(0xFF69D5A7);
-  static const Color darkWarning = Color(0xFFE5A16E);
-  static const Color darkError = Color(0xFFF08A8A);
-  static const Color darkOutline = Color(0xFF405466);
+  static const Color darkPrimary = Color(0xFFF8FAFC); // Crisp Light Ink CTA
+  static const Color darkPrimaryContainer = Color(0xFF1E293B);
+  static const Color darkSecondary = Color(0xFF60A5FA); // Clean Sky-Cobalt Accent
+  static const Color darkAccent = Color(0xFF60A5FA);
+  static const Color darkBackground = Color(0xFF0B0D11); // Neutral Obsidian Canvas
+  static const Color darkSurface = Color(0xFF14171F); // Elevated Slate Surface
+  static const Color darkSurfaceVariant = Color(0xFF1C202B); // Recessed Input Surface
+  static const Color darkTextPrimary = Color(0xFFF8FAFC); // Slate 50
+  static const Color darkTextSecondary = Color(0xFF94A3B8); // Slate 400
+  static const Color darkSuccess = Color(0xFF4ADE80);
+  static const Color darkWarning = Color(0xFFFBBF24);
+  static const Color darkError = Color(0xFFF87171);
+  static const Color darkOutline = Color(0xFF262B36); // Crisp Dark Hairline
 
-  // --- Premium Senior Designer Extension Gradients ---
+  // --- Restrained Solid/Subtle Tokens (kept for compatibility without loud gradients) ---
   static const LinearGradient heroGradientLight = LinearGradient(
-    colors: [Color(0xFF183653), Color(0xFF2C789B)],
+    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient heroGradientDark = LinearGradient(
-    colors: [Color(0xFF1E2F42), Color(0xFF142230)],
+    colors: [Color(0xFF181C26), Color(0xFF14171F)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient buttonGradient = LinearGradient(
-    colors: [Color(0xFF1C456E), Color(0xFF2C789B)],
+    colors: [Color(0xFF0F172A), Color(0xFF0F172A)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
   static const LinearGradient darkButtonGradient = LinearGradient(
-    colors: [Color(0xFF2A537A), Color(0xFF3B82A6)],
+    colors: [Color(0xFFF8FAFC), Color(0xFFF8FAFC)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
-  static const Gradient authBackgroundGradientDark = RadialGradient(
-    center: Alignment(0.0, -0.4),
-    radius: 1.2,
-    colors: [Color(0xFF1A2E44), Color(0xFF101B27), Color(0xFF0C141E)],
-    stops: [0.0, 0.55, 1.0],
+  static const Gradient authBackgroundGradientDark = LinearGradient(
+    colors: [darkBackground, darkBackground],
   );
 
-  static const Gradient authBackgroundGradientLight = RadialGradient(
-    center: Alignment(0.0, -0.4),
-    radius: 1.2,
-    colors: [Color(0xFFE8F2FA), Color(0xFFF2F6FA), Color(0xFFE6EEF5)],
-    stops: [0.0, 0.6, 1.0],
+  static const Gradient authBackgroundGradientLight = LinearGradient(
+    colors: [lightBackground, lightBackground],
   );
 }
 
-/// Category visual style mapping for professional iconography and distinct palette tints.
+/// Restrained category iconography and muted accent mapping.
 class AppCategoryTheme {
   AppCategoryTheme._();
 
@@ -111,84 +107,63 @@ class AppCategoryTheme {
   static Color getColor(String category) {
     switch (category.toLowerCase()) {
       case 'identity':
-        return const Color(0xFF2563EB); // Azure
+        return const Color(0xFF2563EB);
       case 'education':
-        return const Color(0xFF7C3AED); // Violet
+        return const Color(0xFF4F46E5);
       case 'driving':
-        return const Color(0xFF0284C7); // Cyan
+        return const Color(0xFF0284C7);
       case 'financial':
       case 'finance':
-        return const Color(0xFF059669); // Emerald
+        return const Color(0xFF15803D);
       case 'medical':
-        return const Color(0xFFE11D48); // Rose
+        return const Color(0xFFDC2626);
       case 'property':
-        return const Color(0xFFD97706); // Amber
+        return const Color(0xFFB45309);
       case 'work':
       case 'employment':
-        return const Color(0xFF4F46E5); // Indigo
+        return const Color(0xFF334155);
       case 'certificates':
-        return const Color(0xFF9333EA); // Purple
+        return const Color(0xFF7C3AED);
       case 'insurance':
-        return const Color(0xFF0D9488); // Teal
+        return const Color(0xFF0F766E);
       case 'shared':
       case 'family':
-        return const Color(0xFF0284C7); // Sky
+        return const Color(0xFF2563EB);
       default:
-        return const Color(0xFF64748B); // Slate
+        return const Color(0xFF475569);
     }
   }
 
   static Color getBackgroundColor(String category, bool isDark) {
     final baseColor = getColor(category);
-    if (isDark) {
-      return baseColor.withAlpha(45);
-    } else {
-      return baseColor.withAlpha(25);
-    }
+    return baseColor.withAlpha(isDark ? 32 : 18);
   }
 }
 
-/// Professional soft elevation shadows.
+/// Minimal elevation helpers — cards rely on hairline borders rather than drop shadows.
 class AppShadows {
   AppShadows._();
 
-  static List<BoxShadow> softCard(bool isDark) {
+  static List<BoxShadow> softCard(bool isDark) => const [];
+
+  static List<BoxShadow> floating(bool isDark) {
     if (isDark) {
       return [
         BoxShadow(
-          color: Colors.black.withAlpha(50),
-          blurRadius: 16,
-          offset: const Offset(0, 4),
-        ),
-        BoxShadow(
-          color: Colors.white.withAlpha(5),
-          blurRadius: 0,
-          spreadRadius: 1,
-        ),
-      ];
-    } else {
-      return [
-        BoxShadow(
-          color: const Color(0xFF183653).withAlpha(12),
-          blurRadius: 16,
-          offset: const Offset(0, 4),
-        ),
-        BoxShadow(
-          color: const Color(0xFF183653).withAlpha(6),
-          blurRadius: 4,
-          offset: const Offset(0, 1),
+          color: Colors.black.withAlpha(90),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
         ),
       ];
     }
-  }
-
-  static List<BoxShadow> glow(Color color) {
     return [
       BoxShadow(
-        color: color.withAlpha(60),
-        blurRadius: 16,
-        offset: const Offset(0, 4),
+        color: const Color(0xFF0F172A).withAlpha(18),
+        blurRadius: 20,
+        offset: const Offset(0, 6),
       ),
     ];
   }
+
+  static List<BoxShadow> glow(Color color) => const [];
 }

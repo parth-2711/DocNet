@@ -6,6 +6,9 @@ class InMemoryStorageRepository implements StorageRepository {
   final Map<String, Uint8List> _storage = {};
 
   @override
+  String? get lastCloudError => null;
+
+  @override
   Future<void> putObject({
     required String objectRef,
     required Uint8List data,

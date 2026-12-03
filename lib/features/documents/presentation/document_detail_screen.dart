@@ -12,6 +12,7 @@ import 'package:docnet/core/storage/local_vault_storage_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/vault_ui.dart';
 import '../../activity/domain/entities/activity_event.dart';
 import '../../activity/presentation/controllers/activity_controller.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
@@ -85,6 +86,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       if (mounted) {
         setState(() {
           _decryptedResult = decrypted;
+          if (_document != null && _document!.decryptedName == null) {
+            _document = _document!.copyWith(
+              decryptedName: decrypted.fileName,
+              decryptedDescription: decrypted.description,
+            );
+          }
           _isLoading = false;
         });
       }
@@ -478,159 +485,112 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Decrypted Preview Container
-                  Container(
-                    width: double.infinity,
+                  VaultSurface(
                     padding: const EdgeInsets.all(AppSpacing.large),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkSurface
-                          : AppColors.lightSurface,
-                      borderRadius: AppRadius.inputBorderRadius,
-                      border: Border.all(
-                        color: isDark
-                            ? AppColors.darkOutline
-                            : AppColors.lightOutline,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          _document?.mimeType == 'application/pdf'
-                              ? Icons.picture_as_pdf_outlined
-                              : Icons.image_outlined,
-                          size: 48,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(height: AppSpacing.standard),
-                        Text(
-                          _document?.decryptedName ?? 'Document',
-                          style: theme.textTheme.titleMedium,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: AppSpacing.compact),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.darkSurfaceVariant
+                                  : AppColors.lightSurfaceVariant,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              _document?.mimeType == 'application/pdf'
+                                  ? Icons.picture_as_pdf_outlined
+                                  : Icons.image_outlined,
+                              size: 28,
+                              color: _document?.mimeType == 'application/pdf'
+                                  ? const Color(0xFFDC2626)
+                                  : theme.colorScheme.secondary,
+                            ),
                           ),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.darkPrimaryContainer
-                                : AppColors.lightPrimaryContainer,
-                            borderRadius: AppRadius.pillBorderRadius,
+                          const SizedBox(height: AppSpacing.standard),
+                          Text(
+                            _document?.decryptedName ?? 'Document',
+                            style: theme.textTheme.titleMedium,
+                            textAlign: TextAlign.center,
                           ),
-                          child: Text(
-                            isOwner
+                          const SizedBox(height: AppSpacing.compact),
+                          VaultPillBadge(
+                            label: isOwner
                                 ? 'Decrypted on this device'
                                 : (canDownload
                                       ? 'Shared with you • Download enabled'
                                       : 'Shared with you • View-only access'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: isDark
-                                  ? AppColors.darkPrimary
-                                  : AppColors.lightPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            color: theme.colorScheme.secondary,
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.standard),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 10,
-                          runSpacing: 8,
-                          children: [
-                            ElevatedButton.icon(
-                              icon: const Icon(Icons.open_in_new),
-                              label: const Text('Open in Device Viewer'),
-                              onPressed: _decryptedResult == null
-                                  ? null
-                                  : () async {
-                                      final messenger = ScaffoldMessenger.of(
-                                        context,
-                                      );
-                                      try {
-                                        final storageService = ref.read(
-                                          localVaultStorageServiceProvider,
+                          const SizedBox(height: AppSpacing.section),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: [
+                              ElevatedButton.icon(
+                                icon: const Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Open in Device Viewer'),
+                                onPressed: _decryptedResult == null
+                                    ? null
+                                    : () async {
+                                        final messenger = ScaffoldMessenger.of(
+                                          context,
                                         );
-                                        final tempFile = await storageService
-                                            .writeTemporaryDecryptedFile(
-                                              fileName:
-                                                  _document?.decryptedName ??
-                                                  'Document.pdf',
-                                              bytes: _decryptedResult!
-                                                  .plaintextBytes,
+                                        try {
+                                          final storageService = ref.read(
+                                            localVaultStorageServiceProvider,
+                                          );
+                                          final tempFile = await storageService
+                                              .writeTemporaryDecryptedFile(
+                                                fileName:
+                                                    _document?.decryptedName ??
+                                                    'Document.pdf',
+                                                bytes: _decryptedResult!
+                                                    .plaintextBytes,
+                                              );
+                                          final openResult = await OpenFilex.open(
+                                            tempFile.path,
+                                          );
+                                          if (!mounted) return;
+                                          if (openResult.type !=
+                                              ResultType.done) {
+                                            messenger.showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Opened with status: ${openResult.message}',
+                                                ),
+                                              ),
                                             );
-                                        final openResult = await OpenFilex.open(
-                                          tempFile.path,
-                                        );
-                                        if (!mounted) return;
-                                        if (openResult.type !=
-                                            ResultType.done) {
+                                          }
+                                        } catch (e) {
+                                          if (!mounted) return;
                                           messenger.showSnackBar(
                                             SnackBar(
                                               content: Text(
-                                                'Opened with status: ${openResult.message}',
+                                                'Could not open file: $e',
                                               ),
                                             ),
                                           );
                                         }
-                                      } catch (e) {
-                                        if (!mounted) return;
-                                        messenger.showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'Could not open file: $e',
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    },
-                            ),
-                            if (canShare && _document != null)
-                              OutlinedButton.icon(
-                                icon: const Icon(
-                                  Icons.admin_panel_settings_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('Manage Access'),
-                                onPressed: _showShareDialog,
+                                      },
                               ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.section),
-
-                  // Metadata Summary
-                  Text('Metadata', style: theme.textTheme.titleLarge),
-                  const SizedBox(height: AppSpacing.compact),
-                  Card(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.standard),
-                      child: Column(
-                        children: [
-                          _MetaRow(
-                            label: 'Category',
-                            value: _document?.category ?? 'Other',
-                          ),
-                          const Divider(),
-                          _MetaRow(
-                            label: 'Original Size',
-                            value:
-                                '${((_document?.originalSizeBytes ?? 0) / 1024).toStringAsFixed(1)} KB',
-                          ),
-                          const Divider(),
-                          _MetaRow(
-                            label: 'Encrypted Container Size',
-                            value:
-                                '${((_document?.encryptedSizeBytes ?? 0) / 1024).toStringAsFixed(1)} KB',
-                          ),
-                          const Divider(),
-                          _MetaRow(
-                            label: 'Format',
-                            value: _document?.mimeType ?? 'Unknown',
+                              if (canShare && _document != null)
+                                OutlinedButton.icon(
+                                  icon: const Icon(
+                                    Icons.admin_panel_settings_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Manage Access'),
+                                  onPressed: _showShareDialog,
+                                ),
+                            ],
                           ),
                         ],
                       ),
@@ -638,74 +598,123 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
                   ),
                   const SizedBox(height: AppSpacing.section),
 
-                  // Version History (VER-005)
-                  Text(
-                    'Version History (${_versions.length})',
-                    style: theme.textTheme.titleLarge,
+                  // Metadata Summary
+                  const VaultSectionLabel('METADATA'),
+                  VaultSurface(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.standard,
+                      vertical: 8,
+                    ),
+                    child: Column(
+                      children: [
+                        _MetaRow(
+                          label: 'Category',
+                          value: _document?.category ?? 'Other',
+                        ),
+                        const VaultHairlineDivider(),
+                        _MetaRow(
+                          label: 'Original Size',
+                          value:
+                              '${((_document?.originalSizeBytes ?? 0) / 1024).toStringAsFixed(1)} KB',
+                        ),
+                        const VaultHairlineDivider(),
+                        _MetaRow(
+                          label: 'Encrypted Container',
+                          value:
+                              '${((_document?.encryptedSizeBytes ?? 0) / 1024).toStringAsFixed(1)} KB',
+                        ),
+                        const VaultHairlineDivider(),
+                        _MetaRow(
+                          label: 'Format',
+                          value: _document?.mimeType ?? 'Unknown',
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: AppSpacing.compact),
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _versions.length,
-                    itemBuilder: (context, index) {
-                      final v = _versions[index];
-                      final isCurrent =
-                          v.versionId == _document?.currentVersionId;
+                  const SizedBox(height: AppSpacing.section),
 
-                      return Card(
-                        margin: const EdgeInsets.only(
-                          bottom: AppSpacing.compact,
-                        ),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: isCurrent
-                                ? (isDark
-                                      ? AppColors.darkPrimary
-                                      : AppColors.lightPrimary)
-                                : (isDark
-                                      ? AppColors.darkOutline
-                                      : AppColors.lightOutline),
-                            foregroundColor: Colors.white,
-                            child: Text('v${v.versionNumber}'),
-                          ),
-                          title: Row(
-                            children: [
-                              Text('Version ${v.versionNumber}'),
-                              if (isCurrent) ...[
-                                const SizedBox(width: AppSpacing.compact),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.lightSuccess.withAlpha(30),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: const Text(
-                                    'Current',
-                                    style: TextStyle(
-                                      color: AppColors.lightSuccess,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          subtitle: Text(
-                            'SHA-256: ${v.sha256.substring(0, 16)}...\nParent: ${v.parentVersionId == null ? 'Root (Initial)' : 'v${v.versionNumber - 1}'}',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                  // Version History (VER-005)
+                  VaultSectionLabel('VERSION HISTORY (${_versions.length})'),
+                  if (_versions.isNotEmpty)
+                    VaultSurface(
+                      child: Column(
+                        children: [
+                          for (int i = 0; i < _versions.length; i++) ...[
+                            if (i > 0) const VaultHairlineDivider(indent: 62),
+                            _buildVersionRow(
+                              context,
+                              _versions[i],
+                              _versions[i].versionId ==
+                                  _document?.currentVersionId,
+                              isDark,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildVersionRow(
+    BuildContext context,
+    DocumentVersion v,
+    bool isCurrent,
+    bool isDark,
+  ) {
+    final theme = Theme.of(context);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      leading: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isCurrent
+              ? theme.colorScheme.secondary.withAlpha(isDark ? 36 : 20)
+              : (isDark
+                    ? AppColors.darkSurfaceVariant
+                    : AppColors.lightSurfaceVariant),
+          borderRadius: AppRadius.smallBorderRadius,
+        ),
+        child: Text(
+          'v${v.versionNumber}',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: isCurrent
+                ? theme.colorScheme.secondary
+                : theme.colorScheme.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+      title: Row(
+        children: [
+          Text(
+            'Version ${v.versionNumber}',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (isCurrent) ...[
+            const SizedBox(width: 8),
+            VaultPillBadge(
+              label: 'Current',
+              color: isDark ? AppColors.darkSuccess : AppColors.lightSuccess,
+            ),
+          ],
+        ],
+      ),
+      subtitle: Text(
+        'SHA-256: ${v.sha256.substring(0, 14)}… • ${v.parentVersionId == null ? 'Initial upload' : 'From v${v.versionNumber - 1}'}',
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 11.5,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
     );
   }
 }
@@ -719,16 +728,22 @@ class _MetaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      padding: const EdgeInsets.symmetric(vertical: 10.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: Theme.of(context).textTheme.bodySmall),
-          Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
         ],
       ),

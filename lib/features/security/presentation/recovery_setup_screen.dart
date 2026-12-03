@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/vault_ui.dart';
 import '../../activity/domain/entities/activity_event.dart';
 import '../../activity/presentation/controllers/activity_controller.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
@@ -39,148 +40,154 @@ class _RecoverySetupScreenState extends ConsumerState<RecoverySetupScreen> {
       appBar: AppBar(title: const Text('Setup Vault Recovery')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.large),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Warning banner
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.standard),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkWarning.withAlpha(25)
-                      : AppColors.lightWarning.withAlpha(25),
-                  borderRadius: AppRadius.inputBorderRadius,
-                  border: Border.all(
-                    color: isDark
-                        ? AppColors.darkWarning
-                        : AppColors.lightWarning,
+          padding: const EdgeInsets.all(AppSpacing.standard),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                VaultSurface(
+                  backgroundColor:
+                      (isDark ? AppColors.darkWarning : AppColors.lightWarning)
+                          .withAlpha(18),
+                  borderColor:
+                      (isDark ? AppColors.darkWarning : AppColors.lightWarning)
+                          .withAlpha(70),
+                  padding: const EdgeInsets.all(AppSpacing.standard),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 20,
+                        color: isDark
+                            ? AppColors.darkWarning
+                            : AppColors.lightWarning,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'DocNet uses zero-knowledge encryption. If you lose all your devices and your recovery secret, encrypted documents cannot be restored by support.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: isDark
+                                ? AppColors.darkWarning
+                                : AppColors.lightWarning,
+                            fontWeight: FontWeight.w500,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.warning_amber_outlined,
-                      color: isDark
-                          ? AppColors.darkWarning
-                          : AppColors.lightWarning,
-                    ),
-                    const SizedBox(width: AppSpacing.standard),
-                    Expanded(
-                      child: Text(
-                        'DocNet uses zero-knowledge encryption. If you lose all your devices and your recovery secret, your encrypted documents cannot be restored by support.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
+                const SizedBox(height: AppSpacing.large),
+
+                Text(
+                  'Your Master Recovery Phrase',
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Write down these 12 words in exact order and store them safely offline.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.standard),
+
+                VaultSurface(
+                  padding: const EdgeInsets.all(AppSpacing.standard),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          childAspectRatio: 2.5,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                        ),
+                    itemCount: words.length,
+                    itemBuilder: (context, index) {
+                      return Container(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
                           color: isDark
-                              ? AppColors.darkWarning
-                              : AppColors.lightWarning,
-                          fontWeight: FontWeight.w500,
+                              ? AppColors.darkSurfaceVariant
+                              : AppColors.lightSurfaceVariant,
+                          borderRadius: AppRadius.smallBorderRadius,
+                          border: Border.all(
+                            color: isDark
+                                ? AppColors.darkOutline
+                                : AppColors.lightOutline,
+                          ),
                         ),
+                        child: Text(
+                          '${index + 1}. ${words[index]}',
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.standard),
+
+                VaultSurface(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: CheckboxListTile(
+                    value: _confirmedSaved,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(
+                      'I have recorded my 12-word recovery phrase safely.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.large),
-
-              Text(
-                'Your Master Recovery Phrase',
-                style: theme.textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.compact),
-              Text(
-                'Write down these 12 words in order and store them in a secure place.',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(height: AppSpacing.standard),
-
-              // Word grid
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.standard),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkSurfaceVariant
-                      : AppColors.lightSurfaceVariant,
-                  borderRadius: AppRadius.inputBorderRadius,
-                  border: Border.all(
-                    color: isDark
-                        ? AppColors.darkOutline
-                        : AppColors.lightOutline,
+                    onChanged: (val) {
+                      setState(() {
+                        _confirmedSaved = val ?? false;
+                      });
+                    },
                   ),
                 ),
-                child: GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    childAspectRatio: 2.4,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                  ),
-                  itemCount: words.length,
-                  itemBuilder: (context, index) {
-                    return Container(
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '${index + 1}. ${words[index]}',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: AppSpacing.large),
+                const SizedBox(height: AppSpacing.large),
 
-              // Confirmation checkbox
-              CheckboxListTile(
-                value: _confirmedSaved,
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  'I have recorded my 12-word recovery phrase safely.',
-                  style: theme.textTheme.bodyMedium,
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.check_circle_outline_rounded, size: 19),
+                  label: const Text('Complete Vault Setup'),
+                  onPressed: _confirmedSaved
+                      ? () async {
+                          final auth = ref.read(authControllerProvider);
+                          final uid = auth.userProfile?.uid ?? 'local-user';
+                          await ref
+                              .read(activityRepositoryProvider)
+                              .logEvent(
+                                ActivityEvent(
+                                  activityId: const Uuid().v4(),
+                                  actorUid: uid,
+                                  eventType:
+                                      ActivityEventType.recoveryPhraseVerified,
+                                  summary:
+                                      '12-word recovery phrase confirmed and stored',
+                                  timestamp: DateTime.now().toUtc(),
+                                ),
+                              );
+                          await ref
+                              .read(authControllerProvider.notifier)
+                              .completeOnboarding();
+                        }
+                      : null,
                 ),
-                onChanged: (val) {
-                  setState(() {
-                    _confirmedSaved = val ?? false;
-                  });
-                },
-              ),
-              const SizedBox(height: AppSpacing.standard),
-
-              // Complete setup button
-              ElevatedButton.icon(
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Complete Vault Setup'),
-                onPressed: _confirmedSaved
-                    ? () async {
-                        final auth = ref.read(authControllerProvider);
-                        final uid = auth.userProfile?.uid ?? 'local-user';
-                        await ref
-                            .read(activityRepositoryProvider)
-                            .logEvent(
-                              ActivityEvent(
-                                activityId: const Uuid().v4(),
-                                actorUid: uid,
-                                eventType:
-                                    ActivityEventType.recoveryPhraseVerified,
-                                summary:
-                                    '12-word recovery phrase confirmed and stored',
-                                timestamp: DateTime.now().toUtc(),
-                              ),
-                            );
-                        await ref
-                            .read(authControllerProvider.notifier)
-                            .completeOnboarding();
-                      }
-                    : null,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

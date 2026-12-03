@@ -29,6 +29,27 @@ class FamilyMember {
     this.keyFingerprint,
   });
 
+  FamilyMember copyWith({
+    String? displayName,
+    String? email,
+    FamilyRole? role,
+    String? status,
+  }) {
+    return FamilyMember(
+      schemaVersion: schemaVersion,
+      uid: uid,
+      familyId: familyId,
+      displayName: displayName ?? this.displayName,
+      email: email ?? this.email,
+      role: role ?? this.role,
+      joinedAt: joinedAt,
+      invitedBy: invitedBy,
+      status: status ?? this.status,
+      devicePublicKey: devicePublicKey,
+      keyFingerprint: keyFingerprint,
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'schemaVersion': schemaVersion,

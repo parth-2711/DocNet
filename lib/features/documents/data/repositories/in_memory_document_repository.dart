@@ -10,6 +10,9 @@ class InMemoryDocumentRepository implements DocumentRepository {
   final Map<String, List<KeyEnvelope>> _envelopes = {};
 
   @override
+  String? get lastCloudError => null;
+
+  @override
   Future<List<DocumentRecord>> getDocuments({
     String? category,
     String? ownerUid,

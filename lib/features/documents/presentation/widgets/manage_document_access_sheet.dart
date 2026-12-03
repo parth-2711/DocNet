@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/vault_ui.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../family/domain/entities/document_permission.dart';
 import '../../../family/presentation/controllers/family_controller.dart';
@@ -141,6 +143,7 @@ class _ManageDocumentAccessSheetState
             documentId: widget.document.documentId,
             granterUid: currentUid,
             recipientUid: targetUid,
+            familyId: memberMatch.isNotEmpty ? familyState.family?.familyId : null,
             recipientEmail: normalized,
             recipientDisplayName: targetName,
             canView: true,
@@ -221,7 +224,12 @@ class _ManageDocumentAccessSheetState
       builder: (context, scrollController) => Container(
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+          border: Border(
+            top: BorderSide(
+              color: isDark ? AppColors.darkOutline : AppColors.lightOutline,
+            ),
+          ),
         ),
         padding: EdgeInsets.fromLTRB(
           AppSpacing.standard,
@@ -234,11 +242,14 @@ class _ManageDocumentAccessSheetState
           children: [
             Center(
               child: Container(
-                width: 40,
+                width: 36,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
-                  color: Colors.grey.withAlpha(100),
+                  color: (isDark
+                          ? AppColors.darkOutline
+                          : AppColors.lightOutline)
+                      .withAlpha(200),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -246,72 +257,60 @@ class _ManageDocumentAccessSheetState
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: (isDark
-                            ? AppColors.darkPrimary
-                            : AppColors.lightPrimary)
-                        .withAlpha(25),
-                    borderRadius: BorderRadius.circular(10),
+                    color: isDark
+                        ? AppColors.darkSurfaceVariant
+                        : AppColors.lightSurfaceVariant,
+                    borderRadius: AppRadius.smallBorderRadius,
                   ),
                   child: Icon(
                     Icons.admin_panel_settings_outlined,
-                    color: isDark
-                        ? AppColors.darkPrimary
-                        : AppColors.lightPrimary,
+                    size: 20,
+                    color: theme.colorScheme.secondary,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Manage Document Access',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: theme.textTheme.titleMedium,
                       ),
                       Text(
                         widget.document.decryptedName ?? 'Encrypted Document',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark
-                              ? AppColors.darkTextSecondary
-                              : AppColors.lightTextSecondary,
-                        ),
+                        style: theme.textTheme.bodySmall,
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(Icons.close_rounded, size: 20),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
+            const VaultHairlineDivider(),
+            const SizedBox(height: 14),
 
             // Status Banner
             if (_statusMessage != null) ...[
-              Container(
+              VaultSurface(
+                backgroundColor:
+                    (_isError ? AppColors.lightError : AppColors.lightSuccess)
+                        .withAlpha(18),
+                borderColor:
+                    (_isError ? AppColors.lightError : AppColors.lightSuccess)
+                        .withAlpha(65),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: _isError
-                      ? AppColors.lightError.withAlpha(25)
-                      : const Color(0xFF10B981).withAlpha(25),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: _isError
-                        ? AppColors.lightError.withAlpha(80)
-                        : const Color(0xFF10B981).withAlpha(80),
-                  ),
                 ),
                 child: Row(
                   children: [
@@ -322,74 +321,52 @@ class _ManageDocumentAccessSheetState
                       size: 18,
                       color: _isError
                           ? AppColors.lightError
-                          : const Color(0xFF10B981),
+                          : AppColors.lightSuccess,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _statusMessage!,
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
                           color: _isError
-                              ? AppColors.lightError
-                              : const Color(0xFF10B981),
+                              ? (isDark
+                                    ? AppColors.darkError
+                                    : AppColors.lightError)
+                              : (isDark
+                                    ? AppColors.darkSuccess
+                                    : AppColors.lightSuccess),
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
             ],
 
-            // Grant Access By Email Section
+            const VaultSectionLabel('SHARE WITH SPECIFIC PERSON'),
             Text(
-              'Share With Specific Person',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Only the users you add here can see and decrypt this document. Other documents stay completely private.',
-              style: TextStyle(
-                fontSize: 12,
-                color: isDark
-                    ? AppColors.darkTextSecondary
-                    : AppColors.lightTextSecondary,
-              ),
+              'Only users added here can decrypt this file. Other vault files remain private.',
+              style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 labelText: 'User Email Address',
                 hintText: 'e.g. classmate@gmail.com',
-                prefixIcon: const Icon(Icons.mail_outline_rounded, size: 20),
-                filled: true,
-                fillColor: isDark
-                    ? AppColors.darkSurfaceVariant.withAlpha(80)
-                    : AppColors.lightBackground,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
               ),
             ),
 
-            // Quick pick from space members
             if (spaceMembers.isNotEmpty) ...[
               const SizedBox(height: 10),
               Text(
-                'Or tap a space member:',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
-                ),
+                'Quick select from space members',
+                style: theme.textTheme.labelSmall,
               ),
               const SizedBox(height: 6),
               Wrap(
@@ -399,9 +376,14 @@ class _ManageDocumentAccessSheetState
                   return ActionChip(
                     avatar: CircleAvatar(
                       radius: 10,
+                      backgroundColor: theme.colorScheme.secondary.withAlpha(30),
                       child: Text(
                         member.displayName.substring(0, 1).toUpperCase(),
-                        style: const TextStyle(fontSize: 10),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.secondary,
+                        ),
                       ),
                     ),
                     label: Text(
@@ -418,14 +400,8 @@ class _ManageDocumentAccessSheetState
               ),
             ],
 
-            const SizedBox(height: 14),
-            Text(
-              'Permission Level',
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 16),
+            const VaultSectionLabel('PERMISSION LEVEL'),
             Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -448,14 +424,8 @@ class _ManageDocumentAccessSheetState
               ],
             ),
 
-            const SizedBox(height: 12),
-            Text(
-              'Access Expiry',
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 14),
+            const VaultSectionLabel('ACCESS EXPIRY'),
             Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -483,153 +453,158 @@ class _ManageDocumentAccessSheetState
               ],
             ),
 
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 46,
-              child: ElevatedButton.icon(
-                icon: _isSubmitting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.key_rounded, size: 18),
-                label: const Text('Grant Encrypted Access'),
-                onPressed: _isSubmitting
-                    ? null
-                    : () => _grantAccess(email: _emailController.text),
-              ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              icon: _isSubmitting
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: isDark
+                            ? AppColors.darkBackground
+                            : Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.key_rounded, size: 18),
+              label: const Text('Grant Encrypted Access'),
+              onPressed: _isSubmitting
+                  ? null
+                  : () => _grantAccess(email: _emailController.text),
             ),
 
-            const Divider(height: 28),
-            Text(
-              'People With Access (${_permissions.length + 1})',
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 20),
+            VaultSectionLabel('PEOPLE WITH ACCESS (${_permissions.length + 1})'),
 
-            // Owner Row
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xFFD97706).withAlpha(30),
-                child: const Icon(
-                  Icons.shield_rounded,
-                  color: Color(0xFFD97706),
-                  size: 18,
-                ),
-              ),
-              title: Text(
-                widget.document.ownerUid == currentUid
-                    ? 'You (Document Owner)'
-                    : 'Document Owner',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                ),
-              ),
-              subtitle: const Text(
-                'Full control • View, Download, Edit & Revoke',
-                style: TextStyle(fontSize: 11),
-              ),
-              trailing: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD97706).withAlpha(25),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  'OWNER',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFFD97706),
-                  ),
-                ),
-              ),
-            ),
-
-            if (_isLoadingPermissions)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_permissions.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  'Private — Only you currently have access to this document.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark
-                        ? AppColors.darkTextSecondary
-                        : AppColors.lightTextSecondary,
-                  ),
-                ),
-              )
-            else
-              ..._permissions.map((perm) {
-                final title = perm.granteeDisplayName ??
-                    perm.granteeEmail ??
-                    perm.granteeId;
-                final levelLabel = perm.canEdit
-                    ? 'COLLABORATOR'
-                    : (perm.canDownload ? 'DOWNLOAD' : 'VIEW ONLY');
-                final expiryNote = perm.expiresAt == null
-                    ? ''
-                    : (perm.isExpired
-                          ? ' • EXPIRED'
-                          : ' • Expires in ${perm.expiresAt!.difference(DateTime.now().toUtc()).inDays + 1}d');
-
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundColor: const Color(0xFF2563EB).withAlpha(25),
-                    child: Text(
-                      title.substring(0, 1).toUpperCase(),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF2563EB),
+            VaultSurface(
+              child: Column(
+                children: [
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
+                    leading: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? AppColors.darkSurfaceVariant
+                            : AppColors.lightSurfaceVariant,
+                        borderRadius: AppRadius.smallBorderRadius,
+                      ),
+                      child: Icon(
+                        Icons.shield_outlined,
+                        size: 18,
+                        color: theme.colorScheme.secondary,
                       ),
                     ),
-                  ),
-                  title: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
+                    title: Text(
+                      widget.document.ownerUid == currentUid
+                          ? 'You (Document Owner)'
+                          : 'Document Owner',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Full control • View, Download, Edit & Revoke',
+                      style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                    ),
+                    trailing: const VaultPillBadge(
+                      label: 'OWNER',
+                      color: Color(0xFFB45309),
                     ),
                   ),
-                  subtitle: Text(
-                    '${perm.granteeEmail ?? perm.granteeId} • $levelLabel$expiryNote',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: perm.isExpired ? AppColors.lightError : null,
+                  if (_isLoadingPermissions)
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_permissions.isEmpty) ...[
+                    const VaultHairlineDivider(indent: 62),
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Private — only you have access right now.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
                     ),
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(
-                      Icons.person_remove_outlined,
-                      color: AppColors.lightError,
-                      size: 20,
-                    ),
-                    tooltip: 'Revoke Access',
-                    onPressed:
-                        _isSubmitting ? null : () => _revokeAccess(perm),
-                  ),
-                );
-              }),
+                  ] else
+                    for (int i = 0; i < _permissions.length; i++) ...[
+                      const VaultHairlineDivider(indent: 62),
+                      _buildGranteeTile(context, _permissions[i], isDark),
+                    ],
+                ],
+              ),
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildGranteeTile(
+    BuildContext context,
+    DocumentPermission perm,
+    bool isDark,
+  ) {
+    final theme = Theme.of(context);
+    final title =
+        perm.granteeDisplayName ?? perm.granteeEmail ?? perm.granteeId;
+    final levelLabel = perm.canEdit
+        ? 'COLLABORATOR'
+        : (perm.canDownload ? 'DOWNLOAD' : 'VIEW ONLY');
+    final expiryNote = perm.expiresAt == null
+        ? ''
+        : (perm.isExpired
+              ? ' • EXPIRED'
+              : ' • Expires in ${perm.expiresAt!.difference(DateTime.now().toUtc()).inDays + 1}d');
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      leading: CircleAvatar(
+        radius: 18,
+        backgroundColor: theme.colorScheme.secondary.withAlpha(24),
+        child: Text(
+          title.substring(0, 1).toUpperCase(),
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            color: theme.colorScheme.secondary,
+          ),
+        ),
+      ),
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        '${perm.granteeEmail ?? perm.granteeId} • $levelLabel$expiryNote',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 11.5,
+          color: perm.isExpired
+              ? (isDark ? AppColors.darkError : AppColors.lightError)
+              : null,
+        ),
+      ),
+      trailing: IconButton(
+        icon: Icon(
+          Icons.person_remove_outlined,
+          color: isDark ? AppColors.darkError : AppColors.lightError,
+          size: 19,
+        ),
+        tooltip: 'Revoke Access',
+        onPressed: _isSubmitting ? null : () => _revokeAccess(perm),
       ),
     );
   }

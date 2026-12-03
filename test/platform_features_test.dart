@@ -17,7 +17,7 @@ import 'package:docnet/features/family/data/repositories/in_memory_family_reposi
 import 'package:docnet/features/family/domain/entities/family_member.dart';
 import 'package:docnet/features/family/domain/entities/family_space.dart';
 import 'package:docnet/features/family/presentation/controllers/family_controller.dart';
-import 'package:docnet/features/family/presentation/family_screen.dart';
+import 'package:docnet/features/family/presentation/space_detail_screen.dart';
 import 'package:docnet/features/settings/presentation/settings_screen.dart';
 
 void main() {
@@ -260,7 +260,7 @@ void main() {
         },
       );
 
-      testWidgets('FamilyScreen renders Document Requests section', (
+      testWidgets('SpaceDetailScreen renders Document Requests tab', (
         tester,
       ) async {
         final familyRepo = InMemoryFamilyRepository();
@@ -303,9 +303,14 @@ void main() {
               familyRepositoryProvider.overrideWithValue(familyRepo),
               documentRequestRepositoryProvider.overrideWithValue(requestRepo),
             ],
-            child: const MaterialApp(home: FamilyScreen()),
+            child: const MaterialApp(
+              home: SpaceDetailScreen(spaceId: 'fam-test-1'),
+            ),
           ),
         );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Requests'));
         await tester.pumpAndSettle();
 
         expect(find.text('Document Requests (0)'), findsOneWidget);

@@ -38,6 +38,7 @@ class ShareDocumentUseCase {
     required String documentId,
     required String granterUid,
     required String recipientUid,
+    String? familyId,
     String? recipientEmail,
     String? recipientDisplayName,
     bool canView = true,
@@ -126,6 +127,7 @@ class ShareDocumentUseCase {
       documentId: documentId,
       granteeType: 'user',
       granteeId: recipientUid,
+      familyId: familyId ?? existingPerm?.familyId,
       granteeEmail: normalizedEmail ?? existingPerm?.granteeEmail,
       granteeDisplayName:
           recipientDisplayName ?? existingPerm?.granteeDisplayName,
@@ -141,6 +143,16 @@ class ShareDocumentUseCase {
     // 6. Persist envelope and permission
     await documentRepository.saveKeyEnvelope(recipientEnvelope);
     await familyRepository.savePermission(permission);
+
+    final cloudError =
+        documentRepository.lastCloudError ??
+        storageRepository?.lastCloudError ??
+        familyRepository.lastCloudError;
+    if (cloudError != null) {
+      throw StateError(
+        'Saved locally, but cloud sync failed ($cloudError). Check internet access and Firestore Security Rules so the recipient can see this document.',
+      );
+    }
 
     // 7. Record audit event (PRD.md 6.12, SHARE-009: record who shared without recording document contents)
     if (activityRepository != null) {

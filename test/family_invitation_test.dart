@@ -493,5 +493,56 @@ void main() {
       await inviterController.loadFamily();
       expect(inviterController.state.members.length, equals(1));
     });
+
+    test('ShareDocumentUseCase throws when cloud sync reports an error', () async {
+      final docRepo = _FailingCloudDocRepo();
+      final storageRepo = InMemoryStorageRepository();
+      final syncQueue = MockSyncQueueRepository();
+      final uploadUseCase = UploadDocumentUseCase(
+        cryptoService: CryptographyCryptoService(),
+        documentRepository: docRepo,
+        syncQueueRepository: syncQueue,
+        storageRepository: storageRepo,
+      );
+      final shareUseCase = ShareDocumentUseCase(
+        documentRepository: docRepo,
+        familyRepository: familyRepo,
+        storageRepository: storageRepo,
+      );
+
+      final uploaded = await uploadUseCase.execute(
+        fileBytes: Uint8List.fromList([7, 8, 9]),
+        fileName: 'SharedTest.pdf',
+        category: 'Identity',
+        ownerUid: 'uid-user-1',
+      );
+
+      await expectLater(
+        () => shareUseCase.execute(
+          documentId: uploaded.document.documentId,
+          granterUid: 'uid-user-1',
+          recipientUid: 'uid-user-2',
+          recipientEmail: 'bob@example.com',
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      final docsController = DocumentsController(
+        docRepo: docRepo,
+        uploadUseCase: uploadUseCase,
+        currentUserUid: 'uid-user-2',
+        currentUserEmail: 'bob@example.com',
+      );
+      await docsController.loadDocuments();
+      expect(
+        docsController.state.errorMessage,
+        contains('permission-denied'),
+      );
+    });
   });
+}
+
+class _FailingCloudDocRepo extends InMemoryDocumentRepository {
+  @override
+  String? get lastCloudError => 'key_envelopes write failed [permission-denied]';
 }

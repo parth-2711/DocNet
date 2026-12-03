@@ -11,6 +11,9 @@ class InMemoryFamilyRepository implements FamilyRepository {
   final Map<String, String> _activeSpaceByUid = {};
 
   @override
+  String? get lastCloudError => null;
+
+  @override
   Future<FamilySpace?> getFamily(String familyId) async {
     return _families[familyId];
   }

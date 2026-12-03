@@ -20,8 +20,12 @@ class PersistentFamilyRepository implements FamilyRepository {
   final Map<String, List<DocumentPermission>> _permissions = {};
   final Map<String, String> _activeSpaces = {};
   bool _loaded = false;
+  String? _lastCloudError;
 
   PersistentFamilyRepository(this.storageService);
+
+  @override
+  String? get lastCloudError => _lastCloudError;
 
   static bool get _isTestEnvironment =>
       Platform.environment.containsKey('FLUTTER_TEST') ||
@@ -487,12 +491,16 @@ class PersistentFamilyRepository implements FamilyRepository {
     await _persist();
 
     if (_canUseFirestore) {
+      _lastCloudError = null;
       try {
         await _firestore
             .collection('document_permissions')
             .doc(permission.permissionId)
             .set(permission.toMap(), SetOptions(merge: true));
       } catch (e) {
+        _lastCloudError = e is FirebaseException
+            ? 'document_permissions write failed [${e.code}]: ${e.message ?? e.code}'
+            : 'document_permissions write failed: $e';
         AppLogger.warn(
           'PersistentFamilyRepository',
           'Failed to sync document permission to Firestore: $e',
